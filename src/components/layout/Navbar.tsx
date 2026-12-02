@@ -23,12 +23,19 @@ import {
 import MobileSearch from "./MobileSearch";
 import DesktopSearch from "@/components/layout/DesktopSearch";
 import { createClient } from "@/lib/supabase/client";
+import {
+  INVENTORY_PATH,
+  findConditionFilter,
+  getConditionHref,
+  type ConditionFilterValue,
+} from "@/lib/inventory";
 
 type Language = "EN" | "ID";
 
 interface NavItem {
   href: string;
   label: string;
+  condition?: ConditionFilterValue;
 }
 
 interface SocialLink {
@@ -39,12 +46,11 @@ interface SocialLink {
 
 const WHATSAPP_URL = "https://wa.me/6283120996468";
 const SEARCH_PLACEHOLDER_TEXT = "Cari Mobil impianmu disini!";
-const INVENTORY_PATH = "/cars/inventor";
 
 const NAV_ITEMS: NavItem[] = [
-  { href: INVENTORY_PATH, label: "Inventaris" },
-  { href: "/secondcar", label: "Mobil Bekas" },
-  { href: "/newcar", label: "Mobil Baru" },
+  { href: INVENTORY_PATH, label: "Inventaris", condition: "" },
+  { href: getConditionHref("Used"), label: "Mobil Bekas", condition: "Used" },
+  { href: getConditionHref("New"), label: "Mobil Baru", condition: "New" },
   { href: "/contactus", label: "Kontak Kami" },
 ];
 
@@ -130,6 +136,9 @@ export default function Navbar() {
   const searchParams = useSearchParams();
 
   const currentSearchInUrl = searchParams.get("search") || "";
+  const activeCondition =
+    findConditionFilter(searchParams.get("condition") ?? "")?.value ?? "";
+  const isOnInventory = pathname.startsWith(INVENTORY_PATH);
 
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
@@ -147,7 +156,12 @@ export default function Navbar() {
   }
 
   const authHref = isLoggedIn ? "/admin/dashboard" : "/admin/login";
-  const authLabel = isLoggedIn ? "Dasbor" : "Masuk";
+  const authLabel = isLoggedIn ? "Dashboard" : "Masuk";
+
+  const isNavItemActive = (item: NavItem) =>
+    item.condition === undefined
+      ? pathname.startsWith(item.href)
+      : isOnInventory && item.condition === activeCondition;
 
   const handleClearSearch = useCallback(() => {
     setSearchQuery("");
@@ -156,7 +170,6 @@ export default function Navbar() {
     params.delete("page");
 
     const query = params.toString();
-    // Di halaman inventaris, hapus pencarian tanpa keluar dari halaman itu.
     const basePath = pathname === INVENTORY_PATH ? INVENTORY_PATH : "/cars";
 
     router.push(query ? `${basePath}?${query}` : basePath);
@@ -198,7 +211,7 @@ export default function Navbar() {
 
   return (
     <>
-      <header className="fixed left-0 top-0 z-50 w-full bg-primary text-secondary shadow-[0_2px_10px_rgba(0,0,0,0.12)]">
+      <header className="fixed left-0 top-0 z-50 w-full bg-primary text-secondary-dark shadow-[0_2px_10px_rgba(0,0,0,0.12)]">
         <div className="mx-auto flex h-20 w-full max-w-[1400px] items-center justify-between px-4 sm:px-8 lg:px-12">
           <button
             type="button"
@@ -265,11 +278,12 @@ export default function Navbar() {
             className="ml-auto hidden items-center gap-7 text-[13px] font-bold uppercase tracking-wide lg:flex"
           >
             {NAV_ITEMS.map((item) => {
-              const isActive = pathname.startsWith(item.href);
+              const isActive = isNavItemActive(item);
               return (
                 <Link
                   key={item.href}
                   href={item.href}
+                  aria-current={isActive ? "page" : undefined}
                   className={`border-b-2 py-1 transition-colors ${
                     isActive
                       ? "border-accent text-secondary-dark"
@@ -314,7 +328,7 @@ export default function Navbar() {
                           onClick={() => selectLanguage(lang.code)}
                           className={`w-full cursor-pointer px-4 py-2 text-left text-xs uppercase tracking-widest transition-colors hover:bg-surface ${
                             language === lang.code
-                              ? "font-bold text-secondary"
+                              ? "font-bold text-secondary-dark"
                               : "text-muted"
                           }`}
                         >
@@ -333,7 +347,7 @@ export default function Navbar() {
               href={WHATSAPP_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex h-8 items-center justify-center bg-accent text-[11px] font-extrabold uppercase italic tracking-wider text-secondary transition-colors hover:bg-accent-dark"
+              className="flex h-8 items-center justify-center bg-accent text-[11px] font-extrabold uppercase italic tracking-wider text-secondary-dark transition-colors hover:bg-accent-dark"
             >
               Jual Mobil Anda
             </a>
@@ -392,6 +406,9 @@ export default function Navbar() {
                         <Link
                           href={item.href}
                           onClick={closeMenu}
+                          aria-current={
+                            isNavItemActive(item) ? "page" : undefined
+                          }
                           className="block border-b-2 border-transparent text-3xl font-bold uppercase tracking-wide text-secondary transition-colors duration-300 hover:text-secondary-dark sm:text-4xl"
                         >
                           {item.label}

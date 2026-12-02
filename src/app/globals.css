@@ -10,7 +10,7 @@
 @theme {
   --color-primary: #ffffff; /* putih: header, kartu, panel */
   --color-surface: #f4f4f4; /* abu muda: latar halaman */
-  --color-secondary: #004a93; /* biru brand: teks, tombol, harga */
+  --color-secondary: #004987; /* biru brand: teks, tombol, harga */
   --color-secondary-dark: #003468;
   --color-accent: #f8c933; /* kuning: CTA & garis aksen */
   --color-accent-dark: #e3b21d;

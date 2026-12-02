@@ -37,14 +37,14 @@ export default async function FeaturedCars() {
   return (
     <section
       aria-labelledby="featured-cars-heading"
-      className="overflow-x-clip bg-surface py-16 sm:py-20"
+      className="overflow-x-clip bg-surface py-16 sm:py-10"
     >
       <header className="mb-10 px-4 text-center">
         <h2
           id="featured-cars-heading"
-          className="text-2xl font-extrabold uppercase tracking-tight text-secondary sm:text-3xl"
+          className="text-xl font-extrabold uppercase tracking-tight text-secondary sm:text-2xl"
         >
-          Mobil Pilihan Untuk Dijual
+          Wujudkan Mobil Impianmu
         </h2>
       </header>
 

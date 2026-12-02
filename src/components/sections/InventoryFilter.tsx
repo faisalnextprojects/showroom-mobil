@@ -3,8 +3,7 @@
 import { useState, useRef, useEffect, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CarCardSkeleton } from "@/components/sections/CarCard";
-
-const INVENTORY_PATH = "/cars/inventor";
+import { INVENTORY_GRID_CLASS, INVENTORY_PATH } from "@/lib/inventory";
 
 const BRAND_OPTIONS = [
   "Toyota",
@@ -156,13 +155,7 @@ interface InventoryFilterProps {
   filters?: FilterValues;
   onChange?: (filters: Record<string, string>) => void;
   onReset?: () => void;
-  /**
-   * "bar"     : bar filter horizontal (tampilan lama, lebar penuh).
-   * "sidebar" : filter di kiri + urutan di kanan atas, children di kanan.
-   */
   layout?: "bar" | "sidebar";
-  /** Judul halaman (layout "sidebar"): tampil di kiri, sejajar dengan dropdown urutan. */
-  heading?: React.ReactNode;
   children?: React.ReactNode;
 }
 
@@ -175,11 +168,6 @@ interface CustomSelectProps {
   onChange: (val: string) => void;
   className?: string;
   hideLabel?: boolean;
-  /**
-   * default: kotak putih (bar filter di halaman utama)
-   * solid  : biru penuh, teks putih di tengah (panel filter)
-   * outline: putih dengan ring biru, teks biru di tengah (urutkan)
-   */
   variant?: "default" | "solid" | "outline";
 }
 
@@ -208,8 +196,8 @@ function CustomSelect({
     variant === "solid"
       ? "border-2 border-secondary bg-secondary text-primary hover:border-secondary-dark hover:bg-secondary-dark"
       : variant === "outline"
-        ? "border-2 border-secondary bg-primary text-secondary hover:bg-surface"
-        : `border bg-primary text-secondary ${
+        ? "border-2 border-secondary bg-primary text-secondary-dark hover:bg-surface"
+        : `border bg-primary text-secondary-dark ${
             isOpen ? "border-secondary" : "border-line hover:border-secondary"
           }`;
 
@@ -254,7 +242,7 @@ function CustomSelect({
         className={
           hideLabel
             ? "sr-only"
-            : "cursor-pointer select-none text-[10px] font-bold uppercase tracking-[0.18em] text-secondary xl:text-[11px]"
+            : "cursor-pointer select-none text-[10px] font-bold uppercase tracking-[0.18em] text-secondary-dark xl:text-[11px]"
         }
       >
         {label}
@@ -330,7 +318,6 @@ export default function InventoryFilter({
   onChange,
   onReset,
   layout = "bar",
-  heading,
   children,
 }: InventoryFilterProps) {
   const router = useRouter();
@@ -364,7 +351,6 @@ export default function InventoryFilter({
 
   const currentSort = searchParams.get("sort") ?? "";
 
-  /** Ubah query string (sort & search tetap terjaga), lalu kembali ke halaman 1. */
   const pushParams = (mutate: (params: URLSearchParams) => void) => {
     const params = new URLSearchParams(searchParams.toString());
     mutate(params);
@@ -373,7 +359,6 @@ export default function InventoryFilter({
     const query = params.toString();
 
     startTransition(() => {
-      // Tanpa scroll: false, supaya halaman tujuan selalu mulai dari atas.
       router.push(query ? `${INVENTORY_PATH}?${query}` : INVENTORY_PATH);
     });
   };
@@ -467,14 +452,11 @@ export default function InventoryFilter({
       idleLabel
     );
 
-  /* ------------------------------ Layout: sidebar ----------------------------- */
   if (layout === "sidebar") {
     return (
-      <div className="mx-auto w-full max-w-[1800px] px-4 sm:px-8 xl:px-12">
-        <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div className="min-w-0">{heading}</div>
-
-          <div className="flex w-full items-center gap-3 sm:w-auto">
+      <div className="mx-auto w-full max-w-[1800px] px-4 pt-4 sm:px-8 xl:px-12">
+        <div className="grid gap-y-4 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-x-6 xl:grid-cols-[18rem_minmax(0,1fr)]">
+          <div className="flex items-center gap-3 sm:justify-end lg:col-span-2 lg:row-start-1">
             <button
               type="button"
               onClick={() => setIsFilterOpen((prev) => !prev)}
@@ -496,12 +478,10 @@ export default function InventoryFilter({
               className="min-w-0 flex-1 sm:w-60 sm:flex-none"
             />
           </div>
-        </div>
 
-        <div className="grid gap-6 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-8 xl:grid-cols-[18rem_minmax(0,1fr)]">
           <aside
             aria-label="Filter Kendaraan"
-            className={`${isFilterOpen ? "block" : "hidden"} z-30 lg:sticky lg:top-28 lg:block lg:self-start`}
+            className={`${isFilterOpen ? "block" : "hidden"} z-30 lg:col-start-1 lg:row-start-2 lg:sticky lg:top-28 lg:block lg:self-start`}
           >
             <form onSubmit={handleSearchSubmit}>
               <fieldset className="m-0 border-0 p-0">
@@ -538,12 +518,12 @@ export default function InventoryFilter({
             </form>
           </aside>
 
-          <div className="min-w-0">
+          <div className="min-w-0 lg:col-start-2 lg:row-start-2">
             {isPending ? (
               <section aria-label="Memuat Daftar Kendaraan">
-                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3 min-[1400px]:grid-cols-4">
+                <div className={INVENTORY_GRID_CLASS}>
                   {Array.from({ length: 8 }).map((_, i) => (
-                    <CarCardSkeleton key={i} />
+                    <CarCardSkeleton key={i} variant="dense" />
                   ))}
                 </div>
               </section>
@@ -556,12 +536,11 @@ export default function InventoryFilter({
     );
   }
 
-  /* -------------------------------- Layout: bar ------------------------------- */
   return (
     <>
       <section
         aria-label="Filter Kendaraan"
-        className="relative left-1/2 z-30 -mt-32 mb-2 w-screen -translate-x-1/2 border-t-4 border-accent bg-primary text-secondary shadow-md transition-all sm:-mt-40 sm:mb-10 lg:mt-0 lg:mb-14"
+        className="relative left-1/2 z-30 -mt-32 mb-2 w-screen -translate-x-1/2 bg-primary text-secondary shadow-md transition-all sm:-mt-40 sm:mb-10 lg:mt-0 lg:mb-14"
       >
         <div className="w-full px-4 py-8 sm:px-8 sm:py-10 xl:px-12 xl:py-12">
           <form onSubmit={handleSearchSubmit}>

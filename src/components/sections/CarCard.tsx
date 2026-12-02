@@ -7,11 +7,7 @@ import { Car } from "@/types/cars";
 import { incrementCarViews } from "@/lib/actions/car";
 import CarBadge from "@/components/sections/CarBadge";
 
-/* -------------------------------------------------------------------------- */
-/*  Types & constants                                                          */
-/* -------------------------------------------------------------------------- */
-
-type CardVariant = "default" | "compact";
+type CardVariant = "default" | "dense" | "compact";
 
 interface CarCardProps {
   car: Car;
@@ -24,24 +20,62 @@ const PLACEHOLDER_IMAGE =
 const SHIMMER =
   "relative overflow-hidden before:absolute before:inset-0 before:-translate-x-full before:animate-[shimmer_2s_infinite] before:bg-gradient-to-r before:from-transparent before:via-primary/70 before:to-transparent";
 
-/**
- * Tinggi setiap baris dibuat TETAP (fixed) supaya semua card punya struktur
- * yang sama persis. Garis border kuning di bawah judul dan seluruh elemen
- * lain akan selalu sejajar antar card, berapa pun panjang deskripsinya.
- * Dipakai bersama oleh card asli dan skeleton agar ukurannya selalu sinkron.
- */
-const ROW = {
-  header: "h-10 sm:h-11", // ruang untuk harga + harga coret di bawahnya
-  title: "h-9 sm:h-11",
-  description: "h-8 sm:h-9",
-} as const;
-
 const CARD_BASE =
   "overflow-hidden bg-primary shadow-sm transition-all duration-200";
 
-/* -------------------------------------------------------------------------- */
-/*  Helpers                                                                    */
-/* -------------------------------------------------------------------------- */
+const DESCRIPTION_ROW = "h-8 sm:h-9";
+
+const CARD_STYLES = {
+  default: {
+    header: "flex h-9 items-start justify-between gap-2 sm:h-[2.375rem]",
+    brand:
+      "min-w-0 truncate py-0.5 text-sm font-normal uppercase italic leading-tight text-secondary sm:text-base",
+    priceBlock: "flex shrink-0 flex-col items-end gap-0.5",
+    priceRow: "flex items-center gap-1.5",
+    price: "px-2 text-sm sm:text-base",
+    strike: "text-[11px]",
+    badge: "px-2 text-[11px] sm:text-xs",
+    title:
+      "flex items-end justify-between gap-2 border-b-2 border-accent pb-0.5",
+    titleText: "flex-1 truncate text-base sm:text-xl",
+    booked: "text-lg sm:text-xl",
+    imageSizes: "(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw",
+    skeleton: {
+      brand: "mt-1 h-4 w-24 sm:w-32",
+      priceBlock: "items-end",
+      price: "h-6 w-24 sm:w-28",
+      strike: "w-16",
+      titleBar: "mb-0.5 h-5 w-3/5 sm:h-6",
+      metaBar: "mb-1 w-16 sm:w-20",
+    },
+  },
+  dense: {
+    header:
+      "flex min-h-[3.25rem] flex-col gap-1 min-[1800px]:min-h-10 min-[1800px]:flex-row min-[1800px]:items-start min-[1800px]:justify-between min-[1800px]:gap-2",
+    brand:
+      "min-w-0 break-words py-0.5 text-xs font-normal uppercase italic leading-tight text-secondary sm:text-sm min-[1800px]:text-base",
+    priceBlock:
+      "flex flex-col items-start gap-0.5 min-[1800px]:shrink-0 min-[1800px]:items-end",
+    priceRow: "flex flex-wrap items-center gap-1 min-[1800px]:gap-1.5",
+    price: "px-1.5 text-xs sm:px-2 sm:text-sm min-[1800px]:text-base",
+    strike: "text-[10px] sm:text-[11px]",
+    badge: "px-1.5 text-[10px] sm:px-2 sm:text-xs",
+    title:
+      "flex flex-col gap-0.5 border-b-2 border-accent pb-0.5 min-[1800px]:flex-row min-[1800px]:items-end min-[1800px]:justify-between min-[1800px]:gap-2",
+    titleText:
+      "break-words text-[13px] sm:text-base xl:text-[15px] min-[1800px]:flex-1 min-[1800px]:text-xl",
+    booked: "text-base sm:text-xl",
+    imageSizes: "(max-width: 1024px) 50vw, (max-width: 1280px) 30vw, 25vw",
+    skeleton: {
+      brand: "mt-0.5 h-3.5 w-20 sm:h-4 sm:w-24",
+      priceBlock: "items-start min-[1800px]:items-end",
+      price: "h-5 w-24 sm:w-28",
+      strike: "w-14",
+      titleBar: "mb-0.5 h-4 w-4/5 sm:h-5",
+      metaBar: "mb-1 w-16 sm:w-20",
+    },
+  },
+} as const;
 
 const formatIdr = (value: number) => `IDR ${value.toLocaleString("id-ID")}`;
 
@@ -90,13 +124,11 @@ function calculatePricing(price: number, discount: number) {
   };
 }
 
-/** Menyiapkan semua data tampilan agar komponen utama tetap bersih. */
 function getCarCardData(car: Car) {
   const isBooked = car.status === "booked";
 
   const title = car.title || `${car.brand} ${car.model}`.trim();
   const brandName = car.brand || car.model || "Vehicle";
-  // Contoh: "1970 Chevrolet" (sama seperti referensi)
   const brandLabel = [car.year, brandName].filter(Boolean).join(" ");
 
   const imageSrc = car.images?.[0] || car.image_url || PLACEHOLDER_IMAGE;
@@ -120,10 +152,6 @@ function getCarCardData(car: Car) {
   };
 }
 
-/* -------------------------------------------------------------------------- */
-/*  Skeleton                                                                   */
-/* -------------------------------------------------------------------------- */
-
 export function CarCardSkeleton({
   variant = "default",
 }: {
@@ -140,27 +168,31 @@ export function CarCardSkeleton({
     );
   }
 
+  const styles = CARD_STYLES[variant];
+
   return (
     <div className="flex h-full w-full flex-col bg-primary shadow-sm">
       <div className={`m-2 aspect-[16/10] bg-surface sm:m-2.5 ${SHIMMER}`} />
 
       <div className="flex flex-1 flex-col px-2 pb-2.5 sm:px-2.5 sm:pb-3">
-        <div className={`flex items-start justify-between gap-2 ${ROW.header}`}>
-          <div className={`mt-1 h-4 w-24 bg-line sm:w-32 ${SHIMMER}`} />
-          <div className="flex flex-col items-end gap-1">
-            <div className={`h-6 w-24 bg-line sm:w-28 ${SHIMMER}`} />
-            <div className={`h-2.5 w-16 bg-line ${SHIMMER}`} />
+        <div className={styles.header}>
+          <div className={`bg-line ${styles.skeleton.brand} ${SHIMMER}`} />
+          <div className={`flex flex-col gap-1 ${styles.skeleton.priceBlock}`}>
+            <div className={`bg-line ${styles.skeleton.price} ${SHIMMER}`} />
+            <div
+              className={`h-2.5 bg-line ${styles.skeleton.strike} ${SHIMMER}`}
+            />
           </div>
         </div>
 
-        <div
-          className={`flex items-center justify-between gap-2 border-b-2 border-accent pb-1 ${ROW.title}`}
-        >
-          <div className={`h-5 w-3/5 bg-line sm:h-6 ${SHIMMER}`} />
-          <div className={`h-3 w-16 bg-line sm:w-20 ${SHIMMER}`} />
+        <div className={styles.title}>
+          <div className={`bg-line ${styles.skeleton.titleBar} ${SHIMMER}`} />
+          <div
+            className={`h-3 bg-line ${styles.skeleton.metaBar} ${SHIMMER}`}
+          />
         </div>
 
-        <div className={`box-content space-y-1.5 pt-2 ${ROW.description}`}>
+        <div className={`box-content space-y-1.5 pt-1.5 ${DESCRIPTION_ROW}`}>
           <div className={`h-2.5 w-full bg-line ${SHIMMER}`} />
           <div className={`h-2.5 w-2/3 bg-line ${SHIMMER}`} />
         </div>
@@ -169,17 +201,11 @@ export function CarCardSkeleton({
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/*  Small presentational parts                                                 */
-/* -------------------------------------------------------------------------- */
-
-function BookedOverlay({ compact = false }: { compact?: boolean }) {
+function BookedOverlay({ textClassName }: { textClassName: string }) {
   return (
     <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-primary/70">
       <span
-        className={`font-black uppercase tracking-[0.2em] text-secondary ${
-          compact ? "text-[10px]" : "text-lg sm:text-xl"
-        }`}
+        className={`font-black uppercase tracking-[0.2em] text-secondary ${textClassName}`}
       >
         Booked
       </span>
@@ -197,20 +223,16 @@ function BadgeAnchor({ children }: { children: ReactNode }) {
 
 function DiscountBadge({
   percentage,
-  compact = false,
+  className,
 }: {
   percentage: number;
-  compact?: boolean;
+  className: string;
 }) {
   return (
-    <span
-      className={`shrink-0 bg-red-600 font-extrabold uppercase tracking-wider text-primary ${
-        compact
-          ? "px-1.5 py-0.5 text-[9px]"
-          : "px-2 py-0.5 text-[11px] sm:text-xs"
-      }`}
+    <span 
+      className={`shrink-0 bg-red-600 py-1 font-extrabold uppercase tracking-wider text-primary ${className}`}
     >
-      -{percentage}%
+      {percentage}%
     </span>
   );
 }
@@ -236,12 +258,9 @@ function MetadataList({ items }: { items: string[] }) {
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/*  Main component                                                             */
-/* -------------------------------------------------------------------------- */
-
 export default function CarCard({ car, variant = "default" }: CarCardProps) {
   const isCompact = variant === "compact";
+  const styles = variant === "dense" ? CARD_STYLES.dense : CARD_STYLES.default;
 
   const {
     isBooked,
@@ -283,7 +302,6 @@ export default function CarCard({ car, variant = "default" }: CarCardProps) {
     : "hover:translate-y-0.5 hover:shadow-md";
   const linkStateClassName = isBooked ? "pointer-events-none select-none" : "";
 
-  /* ------------------------------ Compact card ----------------------------- */
   if (isCompact) {
     return (
       <article className={`${CARD_BASE} ${interactionClassName}`}>
@@ -295,7 +313,7 @@ export default function CarCard({ car, variant = "default" }: CarCardProps) {
               </BadgeAnchor>
             )}
 
-            {isBooked && <BookedOverlay compact />}
+            {isBooked && <BookedOverlay textClassName="text-[10px]" />}
 
             <Image
               src={imageSrc}
@@ -312,7 +330,10 @@ export default function CarCard({ car, variant = "default" }: CarCardProps) {
 
           <footer className="flex h-9 items-center justify-center gap-1.5 border-t-2 border-accent px-2">
             {showDiscount && (
-              <DiscountBadge percentage={discountPercentage} compact />
+              <DiscountBadge
+                percentage={discountPercentage}
+                className="px-1.5 text-[9px]"
+              />
             )}
             <h3 className="truncate text-center text-[11px] font-bold uppercase tracking-tight text-secondary sm:text-sm">
               {title}
@@ -323,7 +344,6 @@ export default function CarCard({ car, variant = "default" }: CarCardProps) {
     );
   }
 
-  /* ------------------------------ Default card ----------------------------- */
   return (
     <article
       className={`relative flex h-full w-full flex-col ${CARD_BASE} ${interactionClassName}`}
@@ -339,7 +359,7 @@ export default function CarCard({ car, variant = "default" }: CarCardProps) {
             </BadgeAnchor>
           )}
 
-          {isBooked && <BookedOverlay />}
+          {isBooked && <BookedOverlay textClassName={styles.booked} />}
 
           <Image
             src={imageSrc}
@@ -348,29 +368,27 @@ export default function CarCard({ car, variant = "default" }: CarCardProps) {
             loading="lazy"
             decoding="async"
             quality={80}
-            sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw"
+            sizes={styles.imageSizes}
             className={imageClassName}
             unoptimized={isDataImage}
           />
         </figure>
 
         <div className="flex flex-1 flex-col px-2 pb-2.5 sm:px-2.5 sm:pb-3">
-          {/* Baris 1 — Tahun + brand (italic) & harga (harga coret di bawahnya) */}
-          <header
-            className={`flex items-start justify-between gap-2 ${ROW.header}`}
-          >
-            <p className="min-w-0 truncate pt-0.5 text-sm font-normal uppercase italic text-secondary sm:text-base">
-              {brandLabel}
-            </p>
+          <header className={styles.header}>
+            <p className={styles.brand}>{brandLabel}</p>
 
-            <div className="flex shrink-0 flex-col items-end gap-0.5">
-              <div className="flex items-center gap-1.5">
+            <div className={styles.priceBlock}>
+              <div className={styles.priceRow}>
                 {showDiscount && (
-                  <DiscountBadge percentage={discountPercentage} />
+                  <DiscountBadge
+                    percentage={discountPercentage}
+                    className={styles.badge}
+                  />
                 )}
                 <data
                   value={finalPrice}
-                  className={`whitespace-nowrap px-2 py-0.5 text-sm font-semibold leading-tight sm:text-base ${
+                  className={`whitespace-nowrap py-0.5 font-semibold leading-tight ${styles.price} ${
                     isBooked
                       ? "bg-line text-muted"
                       : "bg-secondary text-primary"
@@ -381,20 +399,19 @@ export default function CarCard({ car, variant = "default" }: CarCardProps) {
               </div>
 
               {showDiscount && (
-                <del className="whitespace-nowrap text-[11px] font-medium leading-none text-muted">
+                <del
+                  className={`whitespace-nowrap font-medium leading-none text-muted ${styles.strike}`}
+                >
                   {formatIdr(car.price || 0)}
                 </del>
               )}
             </div>
           </header>
 
-          {/* Baris 2 — Judul (bold) + km/transmisi sejajar, garis kuning di bawah */}
-          <div
-            className={`flex items-center justify-between gap-2 border-b-2 border-accent pb-1 ${ROW.title}`}
-          >
+          <div className={styles.title}>
             <h3
               title={title}
-              className={`min-w-0 flex-1 truncate text-base font-bold uppercase leading-tight tracking-tight sm:text-xl ${
+              className={`min-w-0 font-bold uppercase leading-tight tracking-tight ${styles.titleText} ${
                 isBooked ? "text-muted" : "text-secondary"
               }`}
             >
@@ -404,9 +421,8 @@ export default function CarCard({ car, variant = "default" }: CarCardProps) {
             <MetadataList items={metadata} />
           </div>
 
-          {/* Baris 3 — Deskripsi (maks. 2 baris, tinggi tetap) */}
           <p
-            className={`box-content line-clamp-2 overflow-hidden pt-2 text-[10px] uppercase leading-4 text-secondary/80 sm:text-[11px] sm:leading-[1.125rem] ${ROW.description}`}
+            className={`box-content line-clamp-2 overflow-hidden pt-1.5 text-[10px] uppercase leading-4 text-secondary/80 sm:text-[11px] sm:leading-[1.125rem] ${DESCRIPTION_ROW}`}
           >
             {description}
           </p>

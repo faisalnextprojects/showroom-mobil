@@ -2,9 +2,20 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import { createPublicClient } from "@/lib/supabase/public";
-import Breadcrumb from "@/components/common/Breadcrumb";
 import CarCard from "@/components/sections/CarCard";
 import InventoryFilter from "@/components/sections/InventoryFilter";
+import InventoryHero from "@/components/sections/InventoryHero";
+import {
+  CONDITION_FILTERS,
+  INVENTORY_GRID_CLASS,
+  INVENTORY_PATH,
+  buildInventoryHref,
+  findConditionFilter,
+  parseFilters,
+  toPositiveNumber,
+  type InventoryFilters,
+  type RawSearchParams,
+} from "@/lib/inventory";
 import type { Car } from "@/types/cars";
 
 export const metadata: Metadata = {
@@ -13,16 +24,12 @@ export const metadata: Metadata = {
     "Jelajahi seluruh inventaris mobil kami. Filter berdasarkan merek, kondisi, transmisi, harga, dan jarak tempuh.",
 };
 
-/* -------------------------------------------------------------------------- */
-/*  Constants                                                                  */
-/* -------------------------------------------------------------------------- */
-
-const INVENTORY_PATH = "/cars/inventor";
 const PAGE_SIZE = 12;
 
-/** Harus sama dengan grid skeleton di InventoryFilter (layout="sidebar"). */
-const GRID_CLASS =
-  "grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3 min-[1400px]:grid-cols-4";
+const BREADCRUMBS = [
+  { label: "Beranda", href: "/cars" },
+  { label: "Inventaris", href: INVENTORY_PATH },
+];
 
 const SORT_ORDERS = {
   newest: { column: "created_at", ascending: false },
@@ -34,76 +41,14 @@ const SORT_ORDERS = {
 
 type SortKey = keyof typeof SORT_ORDERS;
 
-/** Nilai filter transmisi -> kata kunci yang dicocokkan di kolom transmission. */
 const TRANSMISSION_KEYWORDS: Record<string, string[]> = {
   "Automatic Transmission": ["automatic", "otomatis"],
   "Manual Transmission": ["manual"],
   Hybrid: ["hybrid", "hibrida"],
 };
 
-/* -------------------------------------------------------------------------- */
-/*  Types & helpers                                                            */
-/* -------------------------------------------------------------------------- */
-
-type RawSearchParams = Record<string, string | string[] | undefined>;
-
 interface InventoryPageProps {
   searchParams: Promise<RawSearchParams>;
-}
-
-interface InventoryFilters {
-  search: string;
-  brand: string;
-  condition: string;
-  transmission: string;
-  max_price: string;
-  max_km: string;
-  sort: string;
-  page: number;
-}
-
-const first = (value: string | string[] | undefined) =>
-  (Array.isArray(value) ? value[0] : value)?.trim() ?? "";
-
-const toPositiveNumber = (value: string) => {
-  const parsed = Number(value);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
-};
-
-function parseFilters(raw: RawSearchParams): InventoryFilters {
-  return {
-    search: first(raw.search),
-    brand: first(raw.brand),
-    condition: first(raw.condition),
-    transmission: first(raw.transmission),
-    max_price: first(raw.max_price),
-    max_km: first(raw.max_km),
-    sort: first(raw.sort),
-    page: Math.max(1, Math.floor(toPositiveNumber(first(raw.page)) ?? 1)),
-  };
-}
-
-function buildHref(filters: InventoryFilters, page: number) {
-  const params = new URLSearchParams();
-
-  (
-    [
-      "search",
-      "brand",
-      "condition",
-      "transmission",
-      "max_price",
-      "max_km",
-      "sort",
-    ] as const
-  ).forEach((key) => {
-    if (filters[key]) params.set(key, filters[key]);
-  });
-
-  if (page > 1) params.set("page", String(page));
-
-  const query = params.toString();
-  return query ? `${INVENTORY_PATH}?${query}` : INVENTORY_PATH;
 }
 
 function getPageItems(current: number, total: number) {
@@ -120,10 +65,6 @@ function getPageItems(current: number, total: number) {
 
   return items;
 }
-
-/* -------------------------------------------------------------------------- */
-/*  Data                                                                       */
-/* -------------------------------------------------------------------------- */
 
 async function getInventory(filters: InventoryFilters) {
   const supabase = createPublicClient();
@@ -152,7 +93,6 @@ async function getInventory(filters: InventoryFilters) {
   const maxKm = toPositiveNumber(filters.max_km);
   if (maxKm) query = query.lte("mileage", maxKm);
 
-  // Karakter , ( ) % merusak sintaks filter .or() milik PostgREST.
   const search = filters.search.replace(/[,()%*]/g, " ").trim();
   if (search) {
     query = query.or(
@@ -175,12 +115,11 @@ async function getInventory(filters: InventoryFilters) {
   return { cars: (data ?? []) as unknown as Car[], total: count ?? 0 };
 }
 
-/* -------------------------------------------------------------------------- */
-/*  Parts                                                                      */
-/* -------------------------------------------------------------------------- */
-
 const PAGE_BUTTON =
   "inline-flex h-10 min-w-10 items-center justify-center border px-3 text-xs font-bold uppercase tracking-wider transition-colors";
+
+const PAGE_BUTTON_IDLE =
+  "border-line bg-primary text-secondary hover:border-secondary";
 
 function Pagination({
   filters,
@@ -200,8 +139,8 @@ function Pagination({
     >
       {page > 1 && (
         <Link
-          href={buildHref(filters, page - 1)}
-          className={`${PAGE_BUTTON} border-line bg-primary text-secondary hover:border-secondary`}
+          href={buildInventoryHref(filters, page - 1)}
+          className={`${PAGE_BUTTON} ${PAGE_BUTTON_IDLE}`}
         >
           Sebelumnya
         </Link>
@@ -219,12 +158,12 @@ function Pagination({
         ) : (
           <Link
             key={item}
-            href={buildHref(filters, item)}
+            href={buildInventoryHref(filters, item)}
             aria-current={item === page ? "page" : undefined}
             className={`${PAGE_BUTTON} ${
               item === page
                 ? "border-secondary bg-secondary text-primary"
-                : "border-line bg-primary text-secondary hover:border-secondary"
+                : PAGE_BUTTON_IDLE
             }`}
           >
             {item}
@@ -234,8 +173,8 @@ function Pagination({
 
       {page < totalPages && (
         <Link
-          href={buildHref(filters, page + 1)}
-          className={`${PAGE_BUTTON} border-line bg-primary text-secondary hover:border-secondary`}
+          href={buildInventoryHref(filters, page + 1)}
+          className={`${PAGE_BUTTON} ${PAGE_BUTTON_IDLE}`}
         >
           Berikutnya
         </Link>
@@ -263,10 +202,6 @@ function EmptyState() {
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/*  Page                                                                       */
-/* -------------------------------------------------------------------------- */
-
 export default async function InventoryPage({
   searchParams,
 }: InventoryPageProps) {
@@ -274,31 +209,34 @@ export default async function InventoryPage({
   const { cars, total } = await getInventory(filters);
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
+  const activeCondition = findConditionFilter(filters.condition);
+  const title = activeCondition?.value
+    ? activeCondition.label
+    : "Inventaris Mobil";
+
+  const tabs = CONDITION_FILTERS.map((tab) => ({
+    label: tab.label,
+    href: buildInventoryHref({ ...filters, condition: tab.value }),
+    isActive: tab.value === activeCondition?.value,
+  }));
+
   return (
-    <main className="min-h-screen bg-surface pb-20 pt-28 text-secondary sm:pt-32">
-      <Breadcrumb
-        items={[
-          { label: "Beranda", href: "/cars" },
-          { label: "Inventaris", href: INVENTORY_PATH },
-        ]}
-        className="mb-6"
-        containerClassName="mx-auto w-full max-w-[1800px] px-4 sm:px-8 xl:px-12"
+    <main className="min-h-screen bg-surface pb-20 pt-20 text-secondary">
+      <InventoryHero
+        title={title}
+        total={total}
+        breadcrumbs={BREADCRUMBS}
+        tabs={tabs}
       />
 
       <Suspense fallback={null}>
-        <InventoryFilter
-          layout="sidebar"
-          heading={
-            <>
-            </>
-          }
-        >
+        <InventoryFilter layout="sidebar">
           {cars.length > 0 ? (
             <>
-              <ul className={GRID_CLASS}>
+              <ul className={INVENTORY_GRID_CLASS}>
                 {cars.map((car) => (
                   <li key={car.id} className="flex">
-                    <CarCard car={car} />
+                    <CarCard car={car} variant="dense" />
                   </li>
                 ))}
               </ul>

@@ -25,11 +25,27 @@ interface DragState {
 
 const MIN_ITEMS = 8;
 const COPIES = 3;
+const ACTIVE_COPY = 1;
 const DRAG_THRESHOLD = 6;
 const IDLE_RELEASE_MS = 80;
-const SLIDE_DURATION_MS = 450;
-const FRICTION = 0.95;
-const MIN_VELOCITY = 0.02;
+const SNAP_DURATION_MS = 450;
+const SNAP_PROJECTION_MS = 180;
+
+const VIEWPORT_CLASS = [
+  "overflow-x-clip px-[var(--pad)] [container-type:inline-size]",
+  "[--gap:0.75rem] [--pad:1.75rem]",
+  "sm:[--gap:1.25rem] sm:[--pad:3rem]",
+  "lg:[--pad:3.75rem]",
+].join(" ");
+
+const TRACK_CLASS =
+  "flex w-max cursor-grab touch-pan-y select-none gap-[var(--gap)] py-2 will-change-transform active:cursor-grabbing";
+
+const SLIDE_CLASS = [
+  "w-[100cqw] shrink-0",
+  "sm:w-[calc((100cqw_-_var(--gap))/2)]",
+  "lg:w-[calc((100cqw_-_2*var(--gap))/3)]",
+].join(" ");
 
 const NAV_BUTTON_CLASS =
   "inline-flex h-10 w-10 cursor-pointer items-center justify-center bg-accent text-secondary transition-colors hover:bg-accent-dark focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary focus-visible:ring-offset-2 focus-visible:ring-offset-surface";
@@ -40,6 +56,7 @@ export default function FeaturedCarsSlider({
 }: FeaturedCarsSliderProps) {
   const trackRef = useRef<HTMLUListElement>(null);
   const offsetRef = useRef(0);
+  const targetRef = useRef(0);
   const velocityRef = useRef(0);
   const spanRef = useRef(0);
   const stepRef = useRef(0);
@@ -62,7 +79,8 @@ export default function FeaturedCarsSlider({
     const span = spanRef.current;
     if (!track || !span) return;
 
-    const position = ((offsetRef.current % span) + span) % span;
+    const wrapped = ((offsetRef.current % span) + span) % span;
+    const position = ACTIVE_COPY * span + wrapped;
     track.style.transform = `translate3d(${-position}px, 0, 0)`;
   }, []);
 
@@ -76,10 +94,19 @@ export default function FeaturedCarsSlider({
     const second = items[1] as HTMLElement | undefined;
     const nextCopy = items[perCopy] as HTMLElement | undefined;
 
+    const previousStep = stepRef.current;
+    const nextStep = first && second ? second.offsetLeft - first.offsetLeft : 0;
+
     spanRef.current =
       first && nextCopy ? nextCopy.offsetLeft - first.offsetLeft : 0;
-    stepRef.current =
-      first && second ? second.offsetLeft - first.offsetLeft : 0;
+    stepRef.current = nextStep;
+
+    if (previousStep && nextStep) {
+      const index = Math.round(targetRef.current / previousStep);
+      offsetRef.current = index * nextStep;
+      targetRef.current = index * nextStep;
+    }
+
     paint();
   }, [paint]);
 
@@ -96,46 +123,35 @@ export default function FeaturedCarsSlider({
     };
   }, [measure, cars]);
 
-  const glide = () => {
-    let previous = performance.now();
-
-    const step = (now: number) => {
-      const elapsed = now - previous;
-      previous = now;
-
-      offsetRef.current += velocityRef.current * elapsed;
-      velocityRef.current *= Math.pow(FRICTION, elapsed / 16);
-      paint();
-
-      if (Math.abs(velocityRef.current) > MIN_VELOCITY) {
-        frameRef.current = requestAnimationFrame(step);
-      }
-    };
-
-    frameRef.current = requestAnimationFrame(step);
+  const snapToNearest = (offset: number) => {
+    const step = stepRef.current;
+    return step ? Math.round(offset / step) * step : offset;
   };
 
-  const slideBy = (direction: 1 | -1) => {
+  const animateTo = (target: number) => {
     cancelAnimationFrame(frameRef.current);
-    velocityRef.current = 0;
+    targetRef.current = target;
 
-    const distance = stepRef.current * direction;
+    const from = offsetRef.current;
+    const distance = target - from;
     const startedAt = performance.now();
-    let travelled = 0;
 
     const step = (now: number) => {
-      const progress = Math.min(1, (now - startedAt) / SLIDE_DURATION_MS);
+      const progress = Math.min(1, (now - startedAt) / SNAP_DURATION_MS);
       const eased = 1 - Math.pow(1 - progress, 3);
-      const next = distance * eased;
 
-      offsetRef.current += next - travelled;
-      travelled = next;
+      offsetRef.current = from + distance * eased;
       paint();
 
       if (progress < 1) frameRef.current = requestAnimationFrame(step);
     };
 
     frameRef.current = requestAnimationFrame(step);
+  };
+
+  const slideBy = (direction: 1 | -1) => {
+    velocityRef.current = 0;
+    animateTo(targetRef.current + stepRef.current * direction);
   };
 
   const handlePointerDown = (event: PointerEvent<HTMLUListElement>) => {
@@ -178,13 +194,20 @@ export default function FeaturedCarsSlider({
     if (!drag || drag.pointerId !== event.pointerId) return;
 
     dragRef.current = null;
-    if (!drag.moved) return;
+
+    if (!drag.moved) {
+      animateTo(targetRef.current);
+      return;
+    }
 
     suppressClickRef.current = true;
     if (event.timeStamp - drag.lastTime > IDLE_RELEASE_MS) {
       velocityRef.current = 0;
     }
-    glide();
+
+    const projected =
+      offsetRef.current + velocityRef.current * SNAP_PROJECTION_MS;
+    animateTo(snapToNearest(projected));
   };
 
   const handleClickCapture = (event: MouseEvent<HTMLUListElement>) => {
@@ -197,7 +220,7 @@ export default function FeaturedCarsSlider({
 
   return (
     <section aria-roledescription="carousel" aria-label={label}>
-      <div className="overflow-x-clip px-4 sm:px-6 lg:px-8">
+      <div className={VIEWPORT_CLASS}>
         <ul
           ref={trackRef}
           onPointerDown={handlePointerDown}
@@ -206,13 +229,13 @@ export default function FeaturedCarsSlider({
           onPointerCancel={handlePointerEnd}
           onClickCapture={handleClickCapture}
           onDragStart={(event) => event.preventDefault()}
-          className="flex w-max cursor-grab touch-pan-y select-none gap-4 py-2 will-change-transform active:cursor-grabbing sm:gap-6"
+          className={TRACK_CLASS}
         >
           {slides.map(({ car, copy, key }) => (
             <li
               key={key}
-              aria-hidden={copy > 0 ? true : undefined}
-              className="w-[82vw] shrink-0 sm:w-[44vw] lg:w-[30vw] 2xl:w-[32rem]"
+              aria-hidden={copy !== ACTIVE_COPY ? true : undefined}
+              className={SLIDE_CLASS}
             >
               <CarCard car={car} />
             </li>
