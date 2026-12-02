@@ -2,286 +2,415 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import type { MouseEvent, ReactNode } from "react";
 import { Car } from "@/types/cars";
 import { incrementCarViews } from "@/lib/actions/car";
 import CarBadge from "@/components/sections/CarBadge";
 
+/* -------------------------------------------------------------------------- */
+/*  Types & constants                                                          */
+/* -------------------------------------------------------------------------- */
+
+type CardVariant = "default" | "compact";
+
 interface CarCardProps {
   car: Car;
-  variant?: "default" | "compact";
+  variant?: CardVariant;
 }
 
-export function CarCardSkeleton({
-  variant = "default",
-}: {
-  variant?: "default" | "compact";
-}) {
-  if (variant === "compact") {
-    return (
-      <div className="flex flex-col items-center text-center p-2 rounded-md">
-        <div className="h-24 w-32 sm:h-36 sm:w-56 bg-neutral-900 border border-neutral-800 rounded-md mb-2 relative overflow-hidden before:absolute before:inset-0 before:-translate-x-full before:animate-[shimmer_2s_infinite] before:bg-gradient-to-r before:from-transparent before:via-white/10 before:to-transparent" />
-        <div className="h-3 w-20 sm:w-28 bg-neutral-800 rounded-md relative overflow-hidden before:absolute before:inset-0 before:-translate-x-full before:animate-[shimmer_2s_infinite] before:bg-gradient-to-r before:from-transparent before:via-white/10 before:to-transparent" />
-      </div>
-    );
-  }
+const PLACEHOLDER_IMAGE =
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 100 100'%3E%3Crect width='100%25' height='100%25' fill='%23f4f4f4'/%3E%3C/svg%3E";
 
-  return (
-    <div className="flex flex-col w-full bg-neutral-900 border border-neutral-800 p-0 rounded-md sm:rounded-lg overflow-hidden shadow-sm">
-      <div className="aspect-[16/10] w-full bg-neutral-800 relative overflow-hidden before:absolute before:inset-0 before:-translate-x-full before:animate-[shimmer_2s_infinite] before:bg-gradient-to-r before:from-transparent before:via-white/10 before:to-transparent" />
+const SHIMMER =
+  "relative overflow-hidden before:absolute before:inset-0 before:-translate-x-full before:animate-[shimmer_2s_infinite] before:bg-gradient-to-r before:from-transparent before:via-primary/70 before:to-transparent";
 
-      <div className="p-3 sm:p-5 flex flex-col flex-1 justify-between space-y-3 sm:space-y-4">
-        <div>
-          <div className="h-4 sm:h-6 bg-neutral-800 rounded-xs w-11/12 mb-2 relative overflow-hidden before:absolute before:inset-0 before:-translate-x-full before:animate-[shimmer_2s_infinite] before:bg-gradient-to-r before:from-transparent before:via-white/10 before:to-transparent" />
-          <div className="h-4 sm:h-6 bg-neutral-800 rounded-xs w-3/4 relative overflow-hidden before:absolute before:inset-0 before:-translate-x-full before:animate-[shimmer_2s_infinite] before:bg-gradient-to-r before:from-transparent before:via-white/10 before:to-transparent" />
+/**
+ * Tinggi setiap baris dibuat TETAP (fixed) supaya semua card punya struktur
+ * yang sama persis. Garis border kuning di bawah judul dan seluruh elemen
+ * lain akan selalu sejajar antar card, berapa pun panjang deskripsinya.
+ * Dipakai bersama oleh card asli dan skeleton agar ukurannya selalu sinkron.
+ */
+const ROW = {
+  header: "h-10 sm:h-11", // ruang untuk harga + harga coret di bawahnya
+  title: "h-9 sm:h-11",
+  description: "h-8 sm:h-9",
+} as const;
 
-          <div className="mt-3 flex items-center gap-1.5 sm:gap-2">
-            <div className="h-3 sm:h-4 bg-neutral-800 rounded-xs w-8 sm:w-14 relative overflow-hidden before:absolute before:inset-0 before:-translate-x-full before:animate-[shimmer_2s_infinite] before:bg-gradient-to-r before:from-transparent before:via-white/10 before:to-transparent" />
-            <div className="h-2.5 sm:h-3 w-[1px] bg-neutral-800" />
-            <div className="h-3 sm:h-4 bg-neutral-800 rounded-xs w-12 sm:w-20 relative overflow-hidden before:absolute before:inset-0 before:-translate-x-full before:animate-[shimmer_2s_infinite] before:bg-gradient-to-r before:from-transparent before:via-white/10 before:to-transparent" />
-          </div>
-        </div>
+const CARD_BASE =
+  "overflow-hidden bg-primary shadow-sm transition-all duration-200";
 
-        <div className="pt-2.5 sm:pt-4 border-t border-neutral-800 space-y-1.5">
-          <div className="h-2.5 sm:h-3 bg-neutral-800 rounded-xs w-16 sm:w-24 relative overflow-hidden before:absolute before:inset-0 before:-translate-x-full before:animate-[shimmer_2s_infinite] before:bg-gradient-to-r before:from-transparent before:via-white/10 before:to-transparent" />
-          <div className="h-5 sm:h-7 bg-neutral-800 rounded-xs w-28 sm:w-44 relative overflow-hidden before:absolute before:inset-0 before:-translate-x-full before:animate-[shimmer_2s_infinite] before:bg-gradient-to-r before:from-transparent before:via-white/10 before:to-transparent" />
-        </div>
-      </div>
-    </div>
-  );
-}
+/* -------------------------------------------------------------------------- */
+/*  Helpers                                                                    */
+/* -------------------------------------------------------------------------- */
+
+const formatIdr = (value: number) => `IDR ${value.toLocaleString("id-ID")}`;
 
 function formatTransmission(transmission?: string | null) {
   if (!transmission) return null;
-  const transLower = transmission.toLowerCase();
 
-  if (transLower.includes("manual")) {
-    return "MT";
-  } else if (
-    transLower.includes("automatic") ||
-    transLower.includes("otomatis")
-  ) {
+  const normalized = transmission.toLowerCase();
+
+  if (normalized.includes("manual")) return "MT";
+  if (normalized.includes("automatic") || normalized.includes("otomatis")) {
     return "AT";
   }
 
   return transmission;
 }
 
-export default function CarCard({ car, variant = "default" }: CarCardProps) {
-  const displayTitle = car.title || `${car.brand} ${car.model}`.trim();
-  const targetUrl = `/cars/${car.slug || car.id}`;
+function formatMileage(mileage: Car["mileage"]) {
+  if (typeof mileage === "number") {
+    return `${mileage.toLocaleString("id-ID")} km`;
+  }
 
-  const mainImage =
-    car.images && car.images.length > 0 && car.images[0]
-      ? car.images[0]
-      : car.image_url ||
-        "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 100 100'%3E%3Crect width='100%25' height='100%25' fill='%23171717'/%3E%3C/svg%3E";
+  return mileage || null;
+}
 
-  const rawPrice = car.price || 0;
-  const rawDiscount = car.discount_price || 0;
-
-  let discountCutAmount = 0;
+function calculatePricing(price: number, discount: number) {
+  let discountAmount = 0;
   let discountPercentage = 0;
 
-  if (rawDiscount > 0 && rawPrice > 0) {
-    if (rawDiscount <= 100) {
-      discountPercentage = rawDiscount;
-      discountCutAmount = Math.round((rawPrice * rawDiscount) / 100);
+  if (discount > 0 && price > 0) {
+    if (discount <= 100) {
+      discountPercentage = discount;
+      discountAmount = Math.round((price * discount) / 100);
     } else {
-      discountCutAmount = rawDiscount;
+      discountAmount = discount;
       discountPercentage = Math.min(
         100,
-        Math.max(0, Math.round((rawDiscount / rawPrice) * 100)),
+        Math.max(0, Math.round((discount / price) * 100)),
       );
     }
   }
 
-  const hasDiscount = discountCutAmount > 0;
-  const finalPrice = Math.max(0, rawPrice - discountCutAmount);
+  return {
+    hasDiscount: discountAmount > 0,
+    discountPercentage,
+    finalPrice: Math.max(0, price - discountAmount),
+  };
+}
 
-  const formattedOriginalPrice = `IDR ${rawPrice.toLocaleString("id-ID")}`;
-  const formattedFinalPrice = `IDR ${finalPrice.toLocaleString("id-ID")}`;
+/** Menyiapkan semua data tampilan agar komponen utama tetap bersih. */
+function getCarCardData(car: Car) {
+  const isBooked = car.status === "booked";
 
-  const formattedMileage =
-    typeof car.mileage === "number"
-      ? `${car.mileage.toLocaleString("id-ID")} km`
-      : car.mileage || null;
+  const title = car.title || `${car.brand} ${car.model}`.trim();
+  const brandName = car.brand || car.model || "Vehicle";
+  // Contoh: "1970 Chevrolet" (sama seperti referensi)
+  const brandLabel = [car.year, brandName].filter(Boolean).join(" ");
 
-  const handleTrackClick = (e: React.MouseEvent) => {
+  const imageSrc = car.images?.[0] || car.image_url || PLACEHOLDER_IMAGE;
+
+  const metadata = [
+    formatMileage(car.mileage),
+    formatTransmission(car.transmission),
+  ].filter(Boolean) as string[];
+
+  return {
+    isBooked,
+    showPromotions: !isBooked,
+    title,
+    brandLabel,
+    description: car.description?.trim() || "",
+    targetUrl: `/cars/${car.slug || car.id}`,
+    imageSrc,
+    isDataImage: imageSrc.startsWith("data:"),
+    metadata,
+    pricing: calculatePricing(car.price || 0, car.discount_price || 0),
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Skeleton                                                                   */
+/* -------------------------------------------------------------------------- */
+
+export function CarCardSkeleton({
+  variant = "default",
+}: {
+  variant?: CardVariant;
+}) {
+  if (variant === "compact") {
+    return (
+      <div className="flex w-full flex-col bg-primary shadow-sm">
+        <div className={`m-1.5 h-28 bg-surface sm:m-2 sm:h-40 ${SHIMMER}`} />
+        <div className="flex h-9 items-center justify-center border-t-2 border-accent px-2">
+          <div className={`h-3 w-20 bg-line sm:w-28 ${SHIMMER}`} />
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex h-full w-full flex-col bg-primary shadow-sm">
+      <div className={`m-2 aspect-[16/10] bg-surface sm:m-2.5 ${SHIMMER}`} />
+
+      <div className="flex flex-1 flex-col px-2 pb-2.5 sm:px-2.5 sm:pb-3">
+        <div className={`flex items-start justify-between gap-2 ${ROW.header}`}>
+          <div className={`mt-1 h-4 w-24 bg-line sm:w-32 ${SHIMMER}`} />
+          <div className="flex flex-col items-end gap-1">
+            <div className={`h-6 w-24 bg-line sm:w-28 ${SHIMMER}`} />
+            <div className={`h-2.5 w-16 bg-line ${SHIMMER}`} />
+          </div>
+        </div>
+
+        <div
+          className={`flex items-center justify-between gap-2 border-b-2 border-accent pb-1 ${ROW.title}`}
+        >
+          <div className={`h-5 w-3/5 bg-line sm:h-6 ${SHIMMER}`} />
+          <div className={`h-3 w-16 bg-line sm:w-20 ${SHIMMER}`} />
+        </div>
+
+        <div className={`box-content space-y-1.5 pt-2 ${ROW.description}`}>
+          <div className={`h-2.5 w-full bg-line ${SHIMMER}`} />
+          <div className={`h-2.5 w-2/3 bg-line ${SHIMMER}`} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Small presentational parts                                                 */
+/* -------------------------------------------------------------------------- */
+
+function BookedOverlay({ compact = false }: { compact?: boolean }) {
+  return (
+    <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-primary/70">
+      <span
+        className={`font-black uppercase tracking-[0.2em] text-secondary ${
+          compact ? "text-[10px]" : "text-lg sm:text-xl"
+        }`}
+      >
+        Booked
+      </span>
+    </div>
+  );
+}
+
+function BadgeAnchor({ children }: { children: ReactNode }) {
+  return (
+    <div className="pointer-events-none absolute left-0 top-0 z-10">
+      {children}
+    </div>
+  );
+}
+
+function DiscountBadge({
+  percentage,
+  compact = false,
+}: {
+  percentage: number;
+  compact?: boolean;
+}) {
+  return (
+    <span
+      className={`shrink-0 bg-red-600 font-extrabold uppercase tracking-wider text-primary ${
+        compact
+          ? "px-1.5 py-0.5 text-[9px]"
+          : "px-2 py-0.5 text-[11px] sm:text-xs"
+      }`}
+    >
+      -{percentage}%
+    </span>
+  );
+}
+
+function MetadataList({ items }: { items: string[] }) {
+  if (items.length === 0) return null;
+
+  return (
+    <ul className="flex shrink-0 items-center text-[10px] font-medium uppercase italic tracking-wide text-muted sm:text-[11px]">
+      {items.map((item, index) => (
+        <li
+          key={item}
+          className={`flex items-center whitespace-nowrap ${
+            index > 0
+              ? "before:mx-1 before:h-2.5 before:w-px before:bg-line sm:before:mx-1.5"
+              : ""
+          }`}
+        >
+          {item}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Main component                                                             */
+/* -------------------------------------------------------------------------- */
+
+export default function CarCard({ car, variant = "default" }: CarCardProps) {
+  const isCompact = variant === "compact";
+
+  const {
+    isBooked,
+    showPromotions,
+    title,
+    brandLabel,
+    description,
+    targetUrl,
+    imageSrc,
+    isDataImage,
+    metadata,
+    pricing: { hasDiscount, discountPercentage, finalPrice },
+  } = getCarCardData(car);
+
+  const showDiscount = hasDiscount && showPromotions;
+
+  const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
     if (isBooked) {
-      e.preventDefault();
+      event.preventDefault();
       return;
     }
+
     if (car.id) {
       incrementCarViews(car.id).catch(() => {});
     }
   };
 
-  const metadataItems = [
-    car.year ? `${car.year}` : null,
-    formattedMileage,
-    formatTransmission(car.transmission),
-  ].filter(Boolean);
+  const linkProps = {
+    href: isBooked ? "#" : targetUrl,
+    prefetch: !isBooked,
+    onClick: handleClick,
+    "aria-disabled": isBooked,
+    tabIndex: isBooked ? -1 : undefined,
+  };
 
-  const isDataImage = mainImage.startsWith("data:");
-  const isBooked = car.status === "booked";
+  const imageClassName = `object-cover ${isBooked ? "grayscale opacity-50" : ""}`;
+  const interactionClassName = isBooked
+    ? "cursor-not-allowed opacity-75"
+    : "hover:translate-y-0.5 hover:shadow-md";
+  const linkStateClassName = isBooked ? "pointer-events-none select-none" : "";
 
-  if (variant === "compact") {
+  /* ------------------------------ Compact card ----------------------------- */
+  if (isCompact) {
     return (
-      <article className={isBooked ? "opacity-60 cursor-not-allowed" : ""}>
-        <Link
-          href={isBooked ? "#" : targetUrl}
-          prefetch={!isBooked}
-          onClick={handleTrackClick}
-          aria-disabled={isBooked}
-          tabIndex={isBooked ? -1 : undefined}
-          className={`relative flex flex-col items-center text-center p-0 rounded-md overflow-hidden bg-neutral-900 border border-neutral-800 transition-colors duration-150 ${
-            isBooked
-              ? "pointer-events-none select-none"
-              : "hover:border-neutral-700"
-          }`}
-        >
-          <figure className="relative h-28 w-36 sm:h-40 sm:w-60 overflow-hidden bg-neutral-950 w-full rounded-t-md">
-            {car.condition && !isBooked && (
-              <div className="absolute top-0 left-0 z-10 pointer-events-none scale-75 origin-top-left">
-                <CarBadge condition={car.condition} />
-              </div>
+      <article className={`${CARD_BASE} ${interactionClassName}`}>
+        <Link {...linkProps} className={`flex flex-col ${linkStateClassName}`}>
+          <figure className="relative m-1.5 h-28 overflow-hidden bg-surface sm:m-2 sm:h-40">
+            {car.condition && showPromotions && (
+              <BadgeAnchor>
+                <CarBadge condition={car.condition} size="compact" />
+              </BadgeAnchor>
             )}
 
-            {hasDiscount && !isBooked && (
-              <span className="absolute top-1.5 right-1.5 z-10 bg-red-600 text-white text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-xs tracking-wider">
-                -{discountPercentage}%
-              </span>
-            )}
-
-            {isBooked && (
-              <div className="absolute inset-0 z-20 flex items-center justify-center pointer-events-none bg-neutral-950/60">
-                <span className="text-white text-[10px] font-black uppercase tracking-[0.2em]">
-                  BOOKED
-                </span>
-              </div>
-            )}
+            {isBooked && <BookedOverlay compact />}
 
             <Image
-              src={mainImage}
-              alt={displayTitle}
+              src={imageSrc}
+              alt={title}
               fill
               loading="lazy"
               decoding="async"
               quality={60}
               sizes="(max-width: 640px) 144px, 240px"
-              className={`object-cover ${isBooked ? "grayscale opacity-50" : ""}`}
+              className={imageClassName}
               unoptimized={isDataImage}
             />
           </figure>
 
-          <div className="p-1.5 w-full">
-            <h4 className="text-[11px] sm:text-sm font-bold tracking-tight text-white line-clamp-1 uppercase">
-              {displayTitle}
-            </h4>
-          </div>
+          <footer className="flex h-9 items-center justify-center gap-1.5 border-t-2 border-accent px-2">
+            {showDiscount && (
+              <DiscountBadge percentage={discountPercentage} compact />
+            )}
+            <h3 className="truncate text-center text-[11px] font-bold uppercase tracking-tight text-secondary sm:text-sm">
+              {title}
+            </h3>
+          </footer>
         </Link>
       </article>
     );
   }
 
+  /* ------------------------------ Default card ----------------------------- */
   return (
     <article
-      className={`relative flex flex-col w-full bg-neutral-900 rounded-md sm:rounded-lg overflow-hidden  ${
-        isBooked ? "opacity-75 cursor-not-allowed" : "hover:bg-neutral-900/90"
-      }`}
+      className={`relative flex h-full w-full flex-col ${CARD_BASE} ${interactionClassName}`}
     >
       <Link
-        href={isBooked ? "#" : targetUrl}
-        prefetch={!isBooked}
-        onClick={handleTrackClick}
-        aria-disabled={isBooked}
-        tabIndex={isBooked ? -1 : undefined}
-        className={`flex flex-col h-full justify-between ${
-          isBooked ? "pointer-events-none select-none" : ""
-        }`}
+        {...linkProps}
+        className={`flex h-full flex-col ${linkStateClassName}`}
       >
-        {/* Figure / Gambar */}
-        <figure className="relative aspect-[4/3] sm:aspect-[14/10] w-full overflow-hidden flex items-center justify-center bg-neutral-950 border-b border-neutral-800/60 rounded-t-md sm:rounded-t-lg">
-          {car.condition && !isBooked && (
-            <div className="absolute top-0 left-0 z-10 pointer-events-none scale-90 sm:scale-100 origin-top-left">
+        <figure className="relative m-2 aspect-[16/10] overflow-hidden bg-surface sm:m-2.5">
+          {car.condition && showPromotions && (
+            <BadgeAnchor>
               <CarBadge condition={car.condition} />
-            </div>
+            </BadgeAnchor>
           )}
 
-          {hasDiscount && !isBooked && (
-            <span className="absolute top-2 right-2 sm:top-2.5 sm:right-2.5 z-10 bg-red-600 text-white text-[10px] sm:text-xs font-extrabold uppercase px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-xs tracking-wider shadow-md">
-              -{discountPercentage}%
-            </span>
-          )}
-
-          {isBooked && (
-            <div className="absolute inset-0 z-20 flex items-center justify-center pointer-events-none bg-neutral-950/70">
-              <span className="text-white text-sm sm:text-xl font-black uppercase tracking-[0.2em]">
-                BOOKED
-              </span>
-            </div>
-          )}
+          {isBooked && <BookedOverlay />}
 
           <Image
-            src={mainImage}
-            alt={displayTitle}
+            src={imageSrc}
+            alt={title}
             fill
             loading="lazy"
             decoding="async"
-            quality={75}
-            sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
-            className={`object-cover ${isBooked ? "grayscale opacity-50" : ""}`}
+            quality={80}
+            sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw"
+            className={imageClassName}
             unoptimized={isDataImage}
           />
         </figure>
 
-        {/* Konten Utama Card */}
-        <section className="p-3 sm:p-5 flex flex-col flex-1 justify-between">
-          <header>
-            <h3
-              className={`text-xs sm:text-lg font-bold leading-snug tracking-tight line-clamp-2 min-h-[2rem] sm:min-h-[3.2rem] uppercase ${
-                isBooked ? "text-neutral-500" : "text-white"
-              }`}
-            >
-              {displayTitle}
-            </h3>
+        <div className="flex flex-1 flex-col px-2 pb-2.5 sm:px-2.5 sm:pb-3">
+          {/* Baris 1 — Tahun + brand (italic) & harga (harga coret di bawahnya) */}
+          <header
+            className={`flex items-start justify-between gap-2 ${ROW.header}`}
+          >
+            <p className="min-w-0 truncate pt-0.5 text-sm font-normal uppercase italic text-secondary sm:text-base">
+              {brandLabel}
+            </p>
 
-            {metadataItems.length > 0 && (
-              <div className="mt-2 sm:mt-3 flex flex-wrap items-center text-[10px] sm:text-sm text-neutral-300 font-medium uppercase tracking-wide">
-                {metadataItems.map((item, index) => (
-                  <span key={index} className="flex items-center">
-                    {index > 0 && (
-                      <span className="mx-1.5 sm:mx-2.5 h-2.5 sm:h-3 w-[1px] bg-neutral-700 inline-block" />
-                    )}
-                    <span>{item}</span>
-                  </span>
-                ))}
+            <div className="flex shrink-0 flex-col items-end gap-0.5">
+              <div className="flex items-center gap-1.5">
+                {showDiscount && (
+                  <DiscountBadge percentage={discountPercentage} />
+                )}
+                <data
+                  value={finalPrice}
+                  className={`whitespace-nowrap px-2 py-0.5 text-sm font-semibold leading-tight sm:text-base ${
+                    isBooked
+                      ? "bg-line text-muted"
+                      : "bg-secondary text-primary"
+                  }`}
+                >
+                  {formatIdr(finalPrice)}
+                </data>
               </div>
-            )}
-          </header>
 
-          <footer className="mt-3 sm:mt-4 pt-2.5 sm:pt-3">
-            <span className="block text-[9px] sm:text-xs font-semibold text-white uppercase tracking-wider leading-none">
-              Cash Price
-            </span>
-
-            <div className="mt-1 flex flex-wrap items-baseline gap-1.5 sm:gap-2">
-              <p
-                className={`text-sm sm:text-xl font-extrabold tracking-tight leading-tight ${
-                  isBooked ? "text-neutral-500" : "text-[#b89563]"
-                }`}
-              >
-                {formattedFinalPrice}
-              </p>
-
-              {hasDiscount && !isBooked && (
-                <span className="relative inline-block text-[10px] sm:text-sm font-medium text-neutral-500 after:content-[''] after:absolute after:left-0 after:top-1/2 after:w-full after:h-[1px] after:bg-current after:-translate-y-1/2 after:-rotate-3">
-                  {formattedOriginalPrice}
-                </span>
+              {showDiscount && (
+                <del className="whitespace-nowrap text-[11px] font-medium leading-none text-muted">
+                  {formatIdr(car.price || 0)}
+                </del>
               )}
             </div>
-          </footer>
-        </section>
+          </header>
+
+          {/* Baris 2 — Judul (bold) + km/transmisi sejajar, garis kuning di bawah */}
+          <div
+            className={`flex items-center justify-between gap-2 border-b-2 border-accent pb-1 ${ROW.title}`}
+          >
+            <h3
+              title={title}
+              className={`min-w-0 flex-1 truncate text-base font-bold uppercase leading-tight tracking-tight sm:text-xl ${
+                isBooked ? "text-muted" : "text-secondary"
+              }`}
+            >
+              {title}
+            </h3>
+
+            <MetadataList items={metadata} />
+          </div>
+
+          {/* Baris 3 — Deskripsi (maks. 2 baris, tinggi tetap) */}
+          <p
+            className={`box-content line-clamp-2 overflow-hidden pt-2 text-[10px] uppercase leading-4 text-secondary/80 sm:text-[11px] sm:leading-[1.125rem] ${ROW.description}`}
+          >
+            {description}
+          </p>
+        </div>
       </Link>
     </article>
   );

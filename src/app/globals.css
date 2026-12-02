@@ -1,21 +1,31 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/*
+  =======================================================
+  DESIGN TOKENS
+  Dipanggil lewat utilitas Tailwind, contoh:
+  bg-primary, text-secondary, border-line, bg-accent
+  =======================================================
+*/
+@theme {
+  --color-primary: #ffffff; /* putih: header, kartu, panel */
+  --color-surface: #f4f4f4; /* abu muda: latar halaman */
+  --color-secondary: #004a93; /* biru brand: teks, tombol, harga */
+  --color-secondary-dark: #003468;
+  --color-accent: #f8c933; /* kuning: CTA & garis aksen */
+  --color-accent-dark: #e3b21d;
+  --color-ink: #12243a; /* teks isi */
+  --color-muted: #5f6f82; /* teks sekunder */
+  --color-line: #e3e6eb; /* border & divider */
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
   --font-sans: var(--font-inter);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+:root {
+  --background: var(--color-surface);
+  --foreground: var(--color-ink);
 }
 
 body {
@@ -26,13 +36,35 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* 
+/*
   =======================================================
-  UTILITAS MENYEMBUNYIKAN SCROLLBAR HALAMAN UTAMA (BODY/HTML)
+  ANIMASI SKELETON
   =======================================================
 */
+@keyframes shimmer {
+  100% {
+    translate: 100% 0;
+  }
+}
 
-/* Sembunyikan scrollbar di Chrome, Safari, dan Opera */
+/*
+  =======================================================
+  SCROLLBAR DROPDOWN
+  =======================================================
+*/
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: var(--color-line);
+}
+
+/*
+  =======================================================
+  SEMBUNYIKAN SCROLLBAR HALAMAN UTAMA (BODY/HTML)
+  =======================================================
+*/
 html::-webkit-scrollbar,
 body::-webkit-scrollbar {
   display: none;
@@ -40,9 +72,8 @@ body::-webkit-scrollbar {
   height: 0;
 }
 
-/* Sembunyikan scrollbar di IE, Edge, dan Firefox */
 html,
 body {
-  -ms-overflow-style: none;  /* IE dan Edge */
-  scrollbar-width: none;  /* Firefox */
+  -ms-overflow-style: none; /* IE dan Edge */
+  scrollbar-width: none; /* Firefox */
 }

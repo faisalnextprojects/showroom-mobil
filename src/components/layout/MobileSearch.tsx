@@ -35,81 +35,38 @@ const getInitialRecentSearches = (): string[] => {
   }
 };
 
+const persistRecentSearches = (items: string[]) => {
+  try {
+    localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(items));
+  } catch (error) {
+    console.error("Failed to save recent searches", error);
+  }
+};
+
 export default function MobileSearch({ isOpen, onClose }: MobileSearchProps) {
   const router = useRouter();
-  const [query, setQuery] = useState<string>("");
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const [query, setQuery] = useState("");
   const [results, setResults] = useState<CarRow[]>([]);
   const [recentSearches, setRecentSearches] = useState<string[]>(
     getInitialRecentSearches,
   );
   const [isPending, startTransition] = useTransition();
-  const inputRef = useRef<HTMLInputElement>(null);
 
+  // Kunci scroll & fokus input saat dibuka
   useEffect(() => {
-    if (isOpen) {
-      document.body.style.overflow = "hidden";
-      const timer = setTimeout(() => {
-        inputRef.current?.focus();
-      }, 150);
-      return () => clearTimeout(timer);
-    } else {
+    if (!isOpen) {
       document.body.style.overflow = "unset";
+      return;
     }
+
+    document.body.style.overflow = "hidden";
+    const timer = setTimeout(() => inputRef.current?.focus(), 150);
+    return () => clearTimeout(timer);
   }, [isOpen]);
 
-  const saveRecentSearch = (searchTerm: string) => {
-    const cleanTerm = searchTerm.trim();
-    if (!cleanTerm) return;
-
-    setRecentSearches((prev) => {
-      const updated = [
-        cleanTerm,
-        ...prev.filter(
-          (item) => item.toLowerCase() !== cleanTerm.toLowerCase(),
-        ),
-      ].slice(0, MAX_RECENT_ITEMS);
-
-      try {
-        localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(updated));
-      } catch (e) {
-        console.error("Failed to save recent search", e);
-      }
-
-      return updated;
-    });
-  };
-
-  const removeRecentSearch = (e: React.MouseEvent, itemToRemove: string) => {
-    e.stopPropagation();
-    setRecentSearches((prev) => {
-      const updated = prev.filter((item) => item !== itemToRemove);
-      try {
-        localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(updated));
-      } catch (err) {
-        console.error("Failed to remove recent search", err);
-      }
-      return updated;
-    });
-  };
-
-  const clearAllRecentSearches = () => {
-    setRecentSearches([]);
-    try {
-      localStorage.removeItem(RECENT_SEARCHES_KEY);
-    } catch (err) {
-      console.error("Failed to clear recent searches", err);
-    }
-  };
-
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value;
-    setQuery(value);
-
-    if (!value.trim()) {
-      setResults([]);
-    }
-  };
-
+  // Pencarian dengan debounce
   useEffect(() => {
     const trimmedQuery = query.trim();
     if (!trimmedQuery) return;
@@ -124,26 +81,69 @@ export default function MobileSearch({ isOpen, onClose }: MobileSearchProps) {
     return () => clearTimeout(timer);
   }, [query]);
 
+  const saveRecentSearch = (searchTerm: string) => {
+    const cleanTerm = searchTerm.trim();
+    if (!cleanTerm) return;
+
+    setRecentSearches((prev) => {
+      const updated = [
+        cleanTerm,
+        ...prev.filter(
+          (item) => item.toLowerCase() !== cleanTerm.toLowerCase(),
+        ),
+      ].slice(0, MAX_RECENT_ITEMS);
+
+      persistRecentSearches(updated);
+      return updated;
+    });
+  };
+
+  const removeRecentSearch = (e: React.MouseEvent, itemToRemove: string) => {
+    e.stopPropagation();
+    setRecentSearches((prev) => {
+      const updated = prev.filter((item) => item !== itemToRemove);
+      persistRecentSearches(updated);
+      return updated;
+    });
+  };
+
+  const clearAllRecentSearches = () => {
+    setRecentSearches([]);
+    try {
+      localStorage.removeItem(RECENT_SEARCHES_KEY);
+    } catch (error) {
+      console.error("Failed to clear recent searches", error);
+    }
+  };
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.value;
+    setQuery(value);
+    if (!value.trim()) setResults([]);
+  };
+
+  const handleClearInput = () => {
+    setQuery("");
+    setResults([]);
+    inputRef.current?.focus();
+  };
+
   const handleClose = useCallback(() => {
     setQuery("");
     setResults([]);
     onClose();
   }, [onClose]);
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!query.trim()) return;
-
-    const searchQuery = query.trim();
-    saveRecentSearch(searchQuery);
-    handleClose();
-    router.push(`/cars?search=${encodeURIComponent(searchQuery)}`);
-  };
-
-  const handleSelectRecent = (searchTerm: string) => {
+  const goToSearch = (searchTerm: string) => {
     saveRecentSearch(searchTerm);
     handleClose();
     router.push(`/cars?search=${encodeURIComponent(searchTerm)}`);
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const searchQuery = query.trim();
+    if (searchQuery) goToSearch(searchQuery);
   };
 
   return (
@@ -155,28 +155,21 @@ export default function MobileSearch({ isOpen, onClose }: MobileSearchProps) {
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -6 }}
           transition={{ duration: 0.2, ease: "easeOut" }}
-          className="fixed inset-0 z-[60] flex flex-col bg-black text-white"
+          className="fixed inset-0 z-[60] flex flex-col bg-primary text-secondary"
         >
-          {/* Header search */}
-          <header className="flex items-center gap-3 px-4 py-4 border-b border-white/10">
-            {/* Form search */}
+          {/* Header pencarian */}
+          <header className="flex items-center gap-3 border-b border-line px-4 py-4">
             <form
               onSubmit={handleSubmit}
-              className="relative flex-1 flex items-center bg-neutral-900 rounded-[12px] px-3 py-2.5 focus-within:border-neutral-600 transition-colors"
+              className="relative flex flex-1 items-center rounded-[12px] border border-line bg-surface px-3 py-2.5 transition-colors focus-within:border-secondary"
             >
-              {isPending ? (
-                <FontAwesomeIcon
-                  icon={faSpinner}
-                  className="w-4 h-4 text-neutral-400 animate-spin pointer-events-none shrink-0"
-                />
-              ) : (
-                <FontAwesomeIcon
-                  icon={faSearch}
-                  className="w-4 h-4 text-neutral-400 pointer-events-none shrink-0"
-                />
-              )}
+              <FontAwesomeIcon
+                icon={isPending ? faSpinner : faSearch}
+                className={`pointer-events-none h-4 w-4 shrink-0 text-secondary ${
+                  isPending ? "animate-spin" : ""
+                }`}
+              />
 
-              {/* Input field */}
               <input
                 ref={inputRef}
                 type="text"
@@ -185,52 +178,46 @@ export default function MobileSearch({ isOpen, onClose }: MobileSearchProps) {
                 placeholder="Search"
                 autoFocus
                 style={{ fontSize: "16px" }}
-                className="w-full ml-3 bg-transparent text-base font-medium text-white placeholder-neutral-400 focus:outline-none pr-1"
+                className="ml-3 w-full bg-transparent pr-1 text-base font-medium text-ink placeholder-muted focus:outline-none"
               />
 
-              {/* Clear button */}
               {query && (
                 <button
                   type="button"
-                  onClick={() => {
-                    setQuery("");
-                    setResults([]);
-                    inputRef.current?.focus();
-                  }}
-                  className="flex items-center justify-center w-4 h-4 rounded-full bg-neutral-400 hover:bg-neutral-300 active:bg-neutral-200 text-black shrink-0 cursor-pointer transition-colors"
+                  onClick={handleClearInput}
+                  className="flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded-full bg-muted text-primary transition-colors hover:bg-secondary"
                   aria-label="Clear input"
                 >
                   <FontAwesomeIcon
                     icon={faXmark}
-                    className="w-2.5 h-2.5 block"
+                    className="block h-2.5 w-2.5"
                     style={{ width: "10px", height: "10px" }}
                   />
                 </button>
               )}
             </form>
 
-            {/* Cancel button */}
             <button
               type="button"
               onClick={handleClose}
-              className="text-sm font-semibold text-neutral-300 active:text-white px-2 shrink-0 cursor-pointer"
+              className="shrink-0 cursor-pointer px-2 text-sm font-bold uppercase tracking-wide text-secondary active:text-secondary-dark"
             >
               Cancel
             </button>
           </header>
 
           {/* Konten utama */}
-          <main className="flex-1 overflow-y-auto bg-transparent">
+          <main className="flex-1 overflow-y-auto">
             {query.trim().length > 0 ? (
               <article>
-                <header className="px-6 py-2.5 border-b border-white/5 bg-black/20">
-                  <span className="text-xs font-semibold text-neutral-400 uppercase tracking-wider">
+                <header className="border-b border-line bg-surface px-6 py-2.5">
+                  <span className="text-xs font-bold uppercase tracking-wider text-muted">
                     Suggestions
                   </span>
                 </header>
 
                 {results.length > 0 ? (
-                  <ul className="divide-y divide-white/5">
+                  <ul className="divide-y divide-line">
                     {results.map((car) => {
                       const imageSrc =
                         car.images?.[0] ||
@@ -250,9 +237,9 @@ export default function MobileSearch({ isOpen, onClose }: MobileSearchProps) {
                               saveRecentSearch(displayTitle);
                               handleClose();
                             }}
-                            className="flex items-center gap-4 px-6 py-3.5 active:bg-white/10 transition-colors"
+                            className="flex items-center gap-4 px-6 py-3.5 transition-colors active:bg-surface"
                           >
-                            <figure className="relative h-12 w-16 shrink-0 overflow-hidden rounded bg-neutral-800 m-0 border border-white/10">
+                            <figure className="relative m-0 h-12 w-16 shrink-0 overflow-hidden rounded border border-line bg-surface">
                               <Image
                                 src={imageSrc}
                                 alt={displayTitle}
@@ -262,24 +249,21 @@ export default function MobileSearch({ isOpen, onClose }: MobileSearchProps) {
                               />
                             </figure>
 
-                            <div className="flex flex-col justify-center min-w-0 flex-1">
+                            <div className="flex min-w-0 flex-1 flex-col justify-center gap-1">
                               <div className="flex items-center justify-between gap-2">
-                                <h3 className="text-sm font-semibold text-white truncate">
+                                <h3 className="truncate text-sm font-bold uppercase text-secondary">
                                   {displayTitle}
                                 </h3>
                                 {car.status === "booked" && (
-                                  <span className="text-[10px] font-bold uppercase bg-neutral-800 text-neutral-300 px-1.5 py-0.5 rounded shrink-0 border border-white/10">
+                                  <span className="shrink-0 rounded border border-line bg-surface px-1.5 py-0.5 text-[10px] font-bold uppercase text-muted">
                                     Booked
                                   </span>
                                 )}
                               </div>
 
-                              <div className="flex items-center gap-3 mt-0.5 text-[18px]">  
-                                <span className="font-semibold text-[#b89563]">
-                                  {formattedPrice}
-                                </span>
-
-                              </div>
+                              <span className="w-fit bg-secondary px-2 py-0.5 text-sm font-semibold text-primary">
+                                {formattedPrice}
+                              </span>
                             </div>
                           </Link>
                         </li>
@@ -288,9 +272,11 @@ export default function MobileSearch({ isOpen, onClose }: MobileSearchProps) {
                   </ul>
                 ) : (
                   !isPending && (
-                    <p className="p-10 text-center text-neutral-400 text-sm">
+                    <p className="p-10 text-center text-sm text-muted">
                       No results found for &quot;
-                      <span className="text-white font-medium">{query}</span>
+                      <span className="font-medium text-secondary">
+                        {query}
+                      </span>
                       &quot;.
                     </p>
                   )
@@ -300,26 +286,26 @@ export default function MobileSearch({ isOpen, onClose }: MobileSearchProps) {
               <article>
                 {recentSearches.length > 0 ? (
                   <div className="py-2">
-                    <header className="px-6 py-2.5 border-b border-white/5 bg-black/20">
-                      <span className="text-xs font-semibold text-neutral-400 uppercase tracking-wider">
+                    <header className="border-b border-line bg-surface px-6 py-2.5">
+                      <span className="text-xs font-bold uppercase tracking-wider text-muted">
                         Recent Searches
                       </span>
                     </header>
 
                     <nav>
-                      <ul className="divide-y divide-white/5">
-                        {recentSearches.map((item, index) => (
-                          <li key={index}>
+                      <ul className="divide-y divide-line">
+                        {recentSearches.map((item) => (
+                          <li key={item}>
                             <div
-                              onClick={() => handleSelectRecent(item)}
-                              className="flex items-center justify-between px-6 py-3.5 active:bg-white/10 cursor-pointer transition-colors"
+                              onClick={() => goToSearch(item)}
+                              className="flex cursor-pointer items-center justify-between px-6 py-3.5 transition-colors active:bg-surface"
                             >
-                              <div className="flex items-center gap-3.5 min-w-0 pr-2">
+                              <div className="flex min-w-0 items-center gap-3.5 pr-2">
                                 <FontAwesomeIcon
                                   icon={faClock}
-                                  className="w-4 h-4 text-neutral-400 shrink-0"
+                                  className="h-4 w-4 shrink-0 text-muted"
                                 />
-                                <span className="text-sm font-medium text-white truncate">
+                                <span className="truncate text-sm font-medium text-secondary">
                                   {item}
                                 </span>
                               </div>
@@ -327,12 +313,12 @@ export default function MobileSearch({ isOpen, onClose }: MobileSearchProps) {
                               <button
                                 type="button"
                                 onClick={(e) => removeRecentSearch(e, item)}
-                                className="p-1.5 text-neutral-400 active:text-white cursor-pointer"
+                                className="cursor-pointer p-1.5 text-muted active:text-secondary"
                                 aria-label={`Remove ${item}`}
                               >
                                 <FontAwesomeIcon
                                   icon={faXmark}
-                                  className="w-4 h-4 block"
+                                  className="block h-4 w-4"
                                 />
                               </button>
                             </div>
@@ -345,14 +331,14 @@ export default function MobileSearch({ isOpen, onClose }: MobileSearchProps) {
                       <button
                         type="button"
                         onClick={clearAllRecentSearches}
-                        className="text-xs font-medium text-neutral-400 active:text-white py-2 px-4 transition-colors cursor-pointer"
+                        className="cursor-pointer px-4 py-2 text-xs font-bold uppercase tracking-wider text-muted transition-colors active:text-secondary"
                       >
                         Clear all recent
                       </button>
                     </footer>
                   </div>
                 ) : (
-                  <p className="p-12 text-center text-neutral-400 text-sm leading-relaxed">
+                  <p className="p-12 text-center text-sm leading-relaxed text-muted">
                     Type a car name or brand to search
                   </p>
                 )}

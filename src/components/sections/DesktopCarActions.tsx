@@ -2,11 +2,11 @@
 
 import { useState, useEffect, FormEvent } from "react";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import FontAwesomeIcon from "@/components/common/FontAwesomeIcon";
 import { faCalendarCheck, faCar } from "@fortawesome/free-solid-svg-icons";
 import type { Car } from "@/types/cars";
 import { updateCarStatus } from "@/lib/actions/car";
-import { useRouter } from "next/navigation";
 
 interface DesktopCarActionsProps {
   car: Car;
@@ -14,6 +14,8 @@ interface DesktopCarActionsProps {
 }
 
 type ModalType = "booking" | "testdrive" | null;
+
+const WHATSAPP_PHONE_NUMBER = "6283120996468";
 
 export default function DesktopCarActions({
   car,
@@ -23,21 +25,13 @@ export default function DesktopCarActions({
   const [activeModal, setActiveModal] = useState<ModalType>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // form state
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [datetime, setDatetime] = useState("");
   const [notes, setNotes] = useState("");
 
-  const PHONE_NUMBER = "6283120996468";
-
-  // scroll lock
   useEffect(() => {
-    if (activeModal) {
-      document.body.style.overflow = "hidden";
-    } else {
-      document.body.style.overflow = "";
-    }
+    document.body.style.overflow = activeModal ? "hidden" : "";
     return () => {
       document.body.style.overflow = "";
     };
@@ -51,29 +45,25 @@ export default function DesktopCarActions({
     setNotes("");
   };
 
-  // format datetime display for WA
   const formatDateTime = (dtStr: string) => {
     if (!dtStr) return "-";
     const dt = new Date(dtStr);
-    return dt.toLocaleString("en-US", {
+    return dt.toLocaleString("id-ID", {
       dateStyle: "medium",
       timeStyle: "short",
     });
   };
 
-  // submit handler (Fungsi tetap sama 100%)
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
 
     try {
-      // update status
       if (activeModal === "booking") {
         await updateCarStatus(car.id, "booked");
         router.refresh();
       }
 
-      // wa message format
       const carName = car.title || `${car.brand} ${car.model}`.trim();
       const carPrice = car.price
         ? `Rp ${car.price.toLocaleString("id-ID")}`
@@ -84,37 +74,36 @@ export default function DesktopCarActions({
 
       if (activeModal === "booking") {
         message =
-          `*CAR BOOKING REQUEST*\n\n` +
-          `*Car Details:*\n` +
-          `- Vehicle: ${carName}\n` +
-          `- Price: ${carPrice}\n\n` +
-          `*Customer Information:*\n` +
-          `- Name: ${name}\n` +
-          `- Phone: ${phone}\n` +
-          `- Expected Arrival: ${formattedSchedule}\n` +
-          `- Notes: ${notes || "-"}`;
+          `*PERMINTAAN BOOKING KENDARAAN*\n\n` +
+          `*Detail Kendaraan:*\n` +
+          `- Unit: ${carName}\n` +
+          `- Harga: ${carPrice}\n\n` +
+          `*Informasi Pelanggan:*\n` +
+          `- Nama: ${name}\n` +
+          `- No. HP / WhatsApp: ${phone}\n` +
+          `- Perkiraan Kedatangan: ${formattedSchedule}\n` +
+          `- Catatan: ${notes || "-"}`;
       } else if (activeModal === "testdrive") {
         message =
-          `*TEST DRIVE REQUEST*\n\n` +
-          `*Car Details:*\n` +
-          `- Vehicle: ${carName}\n\n` +
-          `*Applicant Information:*\n` +
-          `- Name: ${name}\n` +
-          `- Phone: ${phone}\n` +
-          `- Schedule: ${formattedSchedule}\n` +
-          `- Notes: ${notes || "-"}`;
+          `*PERMINTAAN TEST DRIVE*\n\n` +
+          `*Detail Kendaraan:*\n` +
+          `- Unit: ${carName}\n\n` +
+          `*Informasi Pemohon:*\n` +
+          `- Nama: ${name}\n` +
+          `- No. HP / WhatsApp: ${phone}\n` +
+          `- Jadwal: ${formattedSchedule}\n` +
+          `- Catatan: ${notes || "-"}`;
       }
 
-      // open wa
-      const waUrl = `https://wa.me/${PHONE_NUMBER}?text=${encodeURIComponent(
-        message,
+      const waUrl = `https://wa.me/${WHATSAPP_PHONE_NUMBER}?text=${encodeURIComponent(
+        message || whatsappInquireMsg,
       )}`;
       window.open(waUrl, "_blank", "noopener,noreferrer");
 
       closeModal();
     } catch (err) {
       console.error("Failed to update status:", err);
-      alert("Failed to submit request. Please try again.");
+      alert("Gagal mengirim permintaan. Silakan coba lagi.");
     } finally {
       setIsSubmitting(false);
     }
@@ -126,54 +115,60 @@ export default function DesktopCarActions({
 
   return (
     <>
-      {/* Action Buttons */}
-      <div className="hidden lg:grid grid-cols-2 gap-3 pt-2">
+      <div className="hidden grid-cols-2 gap-3 pt-2 lg:grid">
         <button
           type="button"
           onClick={() => setActiveModal("booking")}
-          className="flex items-center justify-center gap-2.5 bg-[#0073e6] px-5 py-3 text-[16px] font-medium text-white transition-all duration-200 hover:bg-[#005bb5] active:scale-[0.98] focus:outline-none focus:ring-4 focus:ring-[#0073e6]/40 focus:ring-offset-2 disabled:opacity-50 cursor-pointer rounded-sm"
+          className="flex cursor-pointer items-center justify-center gap-2.5 rounded-sm bg-[#0073e6] px-5 py-3 text-[16px] font-medium text-white transition-all duration-200 hover:bg-[#005bb5] active:scale-[0.98] focus:outline-none focus:ring-4 focus:ring-[#0073e6]/40 focus:ring-offset-2 disabled:opacity-50"
         >
-          <FontAwesomeIcon icon={faCalendarCheck} className="h-4 w-4" />
-          <span>Book Now</span>
+          <FontAwesomeIcon
+            icon={faCalendarCheck}
+            aria-hidden="true"
+            className="h-4 w-4"
+          />
+          <span>Pesan Sekarang</span>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveModal("testdrive")}
-          className="flex items-center justify-center gap-2.5 bg-[#0073e6] px-5 py-3 text-[16px] font-medium text-white transition-all duration-200 hover:bg-[#005bb5] active:scale-[0.98] focus:outline-none focus:ring-4 focus:ring-[#0073e6]/40 focus:ring-offset-2 disabled:opacity-50 cursor-pointer rounded-sm"
+          className="flex cursor-pointer items-center justify-center gap-2.5 rounded-sm bg-[#0073e6] px-5 py-3 text-[16px] font-medium text-white transition-all duration-200 hover:bg-[#005bb5] active:scale-[0.98] focus:outline-none focus:ring-4 focus:ring-[#0073e6]/40 focus:ring-offset-2 disabled:opacity-50"
         >
-          <FontAwesomeIcon icon={faCar} className="h-4 w-4" />
+          <FontAwesomeIcon
+            icon={faCar}
+            aria-hidden="true"
+            className="h-4 w-4"
+          />
           <span>Test Drive</span>
         </button>
       </div>
 
-      {/* Modern Dealer Style Large Modal */}
       {activeModal && (
         <dialog
           open
           aria-modal="true"
           aria-labelledby="modal-title"
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 w-full h-full border-0 m-0 max-w-none max-h-none overflow-y-auto"
+          className="fixed inset-0 z-[100] m-0 flex h-full max-h-none w-full max-w-none items-center justify-center overflow-y-auto border-0 bg-black/60 p-4 backdrop-blur-xs"
         >
-          <div className="relative w-full max-w-3xl bg-white shadow-2xl border border-neutral-200 overflow-hidden text-neutral-800">
-            {/* Header Modal */}
-            <header className="flex items-center justify-between border-b border-neutral-200 px-6 py-4 bg-white">
+          <div className="relative w-full max-w-3xl overflow-hidden border border-neutral-200 bg-white text-neutral-800 shadow-2xl">
+            <header className="flex items-center justify-between border-b border-neutral-200 bg-white px-6 py-4">
               <h2
                 id="modal-title"
-                className="text-xl sm:text-2xl font-light text-neutral-800 tracking-tight"
+                className="text-xl font-light tracking-tight text-neutral-800 sm:text-2xl"
               >
                 {activeModal === "booking"
-                  ? "Book Vehicle"
-                  : "Schedule Test Drive"}
+                  ? "Booking Kendaraan"
+                  : "Jadwalkan Test Drive"}
               </h2>
-              {/* Tombol Close SVG tanpa hover effect & ukuran fleksibel */}
+
               <button
                 type="button"
                 onClick={closeModal}
-                className="p-4 text-neutral-800 border-l border-neutral-200 flex items-center justify-center ml-auto -mr-6 -my-4 cursor-pointer"
-                aria-label="Close modal"
+                aria-label="Tutup modal"
+                className="-my-4 -mr-6 ml-auto flex cursor-pointer items-center justify-center border-l border-neutral-200 p-4 text-neutral-800"
               >
                 <svg
+                  aria-hidden="true"
                   xmlns="http://www.w3.org/2000/svg"
                   viewBox="0 0 24 24"
                   fill="none"
@@ -181,7 +176,7 @@ export default function DesktopCarActions({
                   strokeWidth="2"
                   strokeLinecap="round"
                   strokeLinejoin="round"
-                  className="w-8 h-8 sm:w-8 sm:h-8"
+                  className="h-8 w-8"
                 >
                   <line x1="18" y1="6" x2="6" y2="18" />
                   <line x1="6" y1="6" x2="18" y2="18" />
@@ -189,9 +184,8 @@ export default function DesktopCarActions({
               </button>
             </header>
 
-            {/* Container Ringkasan Mobil (Abu-Abu) */}
-            <article className="bg-[#f4f4f5] p-6 flex flex-col sm:flex-row items-center gap-6 border-b border-neutral-200">
-              <div className="relative w-full sm:w-64 h-40 shrink-0 bg-neutral-200 rounded-sm overflow-hidden">
+            <article className="flex flex-col items-center gap-6 border-b border-neutral-200 bg-[#f4f4f5] p-6 sm:flex-row">
+              <figure className="relative m-0 h-40 w-full shrink-0 overflow-hidden rounded-sm bg-neutral-200 sm:w-64">
                 <Image
                   src={mainImageUrl}
                   alt={carTitleDisplay}
@@ -199,34 +193,33 @@ export default function DesktopCarActions({
                   priority
                   className="object-cover"
                 />
-              </div>
+              </figure>
 
-              <div className="flex-1 text-left w-full">
-                <h3 className="text-xl sm:text-2xl font-bold text-neutral-900 leading-tight">
+              <div className="w-full flex-1 text-left">
+                <h3 className="text-xl font-bold leading-tight text-neutral-900 sm:text-2xl">
                   {carTitleDisplay}
                 </h3>
-                <p className="text-xs text-neutral-500 font-mono uppercase mt-1">
+                <p className="mt-1 font-mono text-xs uppercase text-neutral-500">
                   ID / VIN: {car.id ? car.id.slice(0, 18) : "N/A"}
                 </p>
                 {car.price && (
-                  <p className="text-lg font-bold text-neutral-800 mt-3">
+                  <p className="mt-3 text-lg font-bold text-neutral-800">
                     Rp {car.price.toLocaleString("id-ID")}
                   </p>
                 )}
               </div>
             </article>
 
-            {/* Form Input Line-Style */}
             <form
               onSubmit={handleSubmit}
-              className="p-6 sm:p-8 space-y-6 bg-white"
+              className="space-y-6 bg-white p-6 sm:p-8"
             >
               <div>
                 <label
                   htmlFor="fullName"
-                  className="block text-sm font-medium text-neutral-500 mb-1"
+                  className="mb-1 block text-sm font-medium text-neutral-500"
                 >
-                  Full Name <span className="text-red-500">*</span>
+                  Nama Lengkap <span className="text-red-500">*</span>
                 </label>
                 <input
                   id="fullName"
@@ -234,19 +227,19 @@ export default function DesktopCarActions({
                   required
                   name="name"
                   autoComplete="name"
-                  placeholder="Enter your full name"
+                  placeholder="Masukkan nama lengkap Anda"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full border-b border-neutral-300 bg-transparent py-2 text-sm text-neutral-900 focus:border-black focus:outline-none transition-colors placeholder:text-neutral-300"
+                  className="w-full border-b border-neutral-300 bg-transparent py-2 text-sm text-neutral-900 placeholder:text-neutral-300 transition-colors focus:border-black focus:outline-none"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="phoneNumber"
-                  className="block text-sm font-medium text-neutral-500 mb-1"
+                  className="mb-1 block text-sm font-medium text-neutral-500"
                 >
-                  Phone / WhatsApp <span className="text-red-500">*</span>
+                  No. Telepon / WhatsApp <span className="text-red-500">*</span>
                 </label>
                 <input
                   id="phoneNumber"
@@ -257,18 +250,18 @@ export default function DesktopCarActions({
                   placeholder="+62 812 3456 7890"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
-                  className="w-full border-b border-neutral-300 bg-transparent py-2 text-sm text-neutral-900 focus:border-black focus:outline-none transition-colors placeholder:text-neutral-300"
+                  className="w-full border-b border-neutral-300 bg-transparent py-2 text-sm text-neutral-900 placeholder:text-neutral-300 transition-colors focus:border-black focus:outline-none"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="scheduleDateTime"
-                  className="block text-sm font-medium text-neutral-500 mb-1"
+                  className="mb-1 block text-sm font-medium text-neutral-500"
                 >
                   {activeModal === "booking"
-                    ? "Arrival Schedule"
-                    : "Test Drive Schedule"}{" "}
+                    ? "Jadwal Kedatangan"
+                    : "Jadwal Test Drive"}{" "}
                   <span className="text-red-500">*</span>
                 </label>
                 <input
@@ -277,39 +270,34 @@ export default function DesktopCarActions({
                   required
                   value={datetime}
                   onChange={(e) => setDatetime(e.target.value)}
-                  className="w-full border-b border-neutral-300 bg-transparent py-2 text-sm text-neutral-900 focus:border-black focus:outline-none transition-colors text-neutral-700"
+                  className="w-full border-b border-neutral-300 bg-transparent py-2 text-sm text-neutral-700 transition-colors focus:border-black focus:outline-none"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="notesText"
-                  className="block text-sm font-medium text-neutral-500 mb-1"
+                  className="mb-1 block text-sm font-medium text-neutral-500"
                 >
-                  Message / Notes
+                  Pesan / Catatan
                 </label>
                 <textarea
                   id="notesText"
                   rows={2}
-                  placeholder="Add optional notes or special requests..."
+                  placeholder="Tambahkan catatan opsional atau permintaan khusus..."
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  className="w-full border-b border-neutral-300 bg-transparent py-2 text-sm text-neutral-900 focus:border-black focus:outline-none transition-colors placeholder:text-neutral-300 resize-none"
+                  className="w-full resize-none border-b border-neutral-300 bg-transparent py-2 text-sm text-neutral-900 placeholder:text-neutral-300 transition-colors focus:border-black focus:outline-none"
                 />
               </div>
 
-              {/* Footer Modal / Action Buttons */}
-              <footer className="pt-4 flex items-center justify-end border-t border-neutral-100">
+              <footer className="flex items-center justify-end border-t border-neutral-100 pt-4">
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="bg-[#0073e6] hover:bg-[#005bb5] text-white font-bold px-8 py-3 text-sm tracking-wide uppercase transition-all duration-200 active:scale-[0.98] focus:outline-none focus:ring-4 focus:ring-[#0073e6]/40 focus:ring-offset-2 disabled:opacity-50 shadow-sm rounded-sm cursor-pointer"
+                  className="cursor-pointer rounded-sm bg-[#0073e6] px-8 py-3 text-sm font-bold uppercase tracking-wide text-white shadow-sm transition-all duration-200 hover:bg-[#005bb5] active:scale-[0.98] focus:outline-none focus:ring-4 focus:ring-[#0073e6]/40 focus:ring-offset-2 disabled:opacity-50"
                 >
-                  {isSubmitting
-                    ? "Processing..."
-                    : activeModal === "booking"
-                      ? "Submit"
-                      : "Submit"}
+                  {isSubmitting ? "Memproses..." : "Kirim"}
                 </button>
               </footer>
             </form>

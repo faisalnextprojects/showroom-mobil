@@ -18,7 +18,19 @@ interface CarDetailContentProps {
   children?: React.ReactNode;
 }
 
-// Carousel
+const CAROUSEL_ITEM_WIDTH = 300;
+const CAROUSEL_GAP = 16;
+const ITEM_STEP = CAROUSEL_ITEM_WIDTH + CAROUSEL_GAP;
+const AUTO_SCROLL_MS = 5500;
+const DRAG_THRESHOLD_PX = 5;
+
+const TAB_ITEMS = [
+  { id: "overview", label: "RINGKASAN" },
+  { id: "spesifikasi", label: "SPESIFIKASI" },
+  { id: "eksterior", label: "EKSTERIOR" },
+  { id: "interior", label: "INTERIOR" },
+] as const;
+
 function OverviewGalleryCarousel({
   images,
   altText,
@@ -33,21 +45,19 @@ function OverviewGalleryCarousel({
   const dragStartPos = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const isDragging = useRef(false);
 
-  const extendedImages =
-    images.length > 1 ? [...images, ...images, ...images] : images;
   const originalLength = images.length;
+  const extendedImages =
+    originalLength > 1 ? [...images, ...images, ...images] : images;
 
   const x = useMotionValue(0);
-  const itemWidth = 300 + 16;
-  const totalOriginalWidth = originalLength * itemWidth;
+  const totalOriginalWidth = originalLength * ITEM_STEP;
 
-  // Auto scroll
   useEffect(() => {
     if (originalLength <= 1 || isPaused || selectedIndex !== null) return;
 
     const interval = setInterval(() => {
       const currentX = x.get();
-      const targetX = currentX - itemWidth;
+      const targetX = currentX - ITEM_STEP;
 
       setCurrentIndex((prev) => (prev + 1) % originalLength);
 
@@ -60,31 +70,18 @@ function OverviewGalleryCarousel({
           }
         },
       });
-    }, 5500);
+    }, AUTO_SCROLL_MS);
 
     return () => clearInterval(interval);
-  }, [
-    originalLength,
-    isPaused,
-    selectedIndex,
-    itemWidth,
-    totalOriginalWidth,
-    x,
-  ]);
+  }, [originalLength, isPaused, selectedIndex, totalOriginalWidth, x]);
 
-  // Lock scroll on modal
   useEffect(() => {
-    if (selectedIndex !== null) {
-      document.body.style.overflow = "hidden";
-    } else {
-      document.body.style.overflow = "";
-    }
+    document.body.style.overflow = selectedIndex !== null ? "hidden" : "";
     return () => {
       document.body.style.overflow = "";
     };
   }, [selectedIndex]);
 
-  // Keyboard navigation
   useEffect(() => {
     if (selectedIndex === null) return;
 
@@ -106,13 +103,11 @@ function OverviewGalleryCarousel({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [selectedIndex, originalLength]);
 
-  // Dot click
   const handleDotClick = (index: number) => {
     setCurrentIndex(index);
     const currentX = x.get();
-
     const currentSet = Math.floor(Math.abs(currentX) / totalOriginalWidth) || 0;
-    const targetX = -(currentSet * totalOriginalWidth + index * itemWidth);
+    const targetX = -(currentSet * totalOriginalWidth + index * ITEM_STEP);
 
     animate(x, targetX, {
       duration: 1.2,
@@ -120,7 +115,6 @@ function OverviewGalleryCarousel({
     });
   };
 
-  // Pointer events
   const handlePointerDown = (e: React.PointerEvent) => {
     dragStartPos.current = { x: e.clientX, y: e.clientY };
     isDragging.current = false;
@@ -131,12 +125,11 @@ function OverviewGalleryCarousel({
     const deltaX = Math.abs(e.clientX - dragStartPos.current.x);
     const deltaY = Math.abs(e.clientY - dragStartPos.current.y);
 
-    if (deltaX > 5 || deltaY > 5) {
+    if (deltaX > DRAG_THRESHOLD_PX || deltaY > DRAG_THRESHOLD_PX) {
       isDragging.current = true;
     }
   };
 
-  // Drag handlers
   const handleDrag = () => {
     if (originalLength <= 1) return;
     const currentX = x.get();
@@ -150,23 +143,21 @@ function OverviewGalleryCarousel({
 
   const handleDragEnd = (_: unknown, info: PanInfo) => {
     setIsPaused(false);
-
     if (originalLength <= 1) return;
 
     const currentX = x.get();
     const velocityX = info.velocity.x;
-
-    const targetIndex = Math.round((-currentX - velocityX * 0.2) / itemWidth);
+    const targetIndex = Math.round((-currentX - velocityX * 0.2) / ITEM_STEP);
     const rawIndex =
       ((targetIndex % originalLength) + originalLength) % originalLength;
 
     setCurrentIndex(rawIndex);
 
-    animate(x, -targetIndex * itemWidth, {
+    animate(x, -targetIndex * ITEM_STEP, {
       duration: 0.8,
       ease: [0.16, 1, 0.3, 1],
       onComplete: () => {
-        const finalX = -targetIndex * itemWidth;
+        const finalX = -targetIndex * ITEM_STEP;
         if (Math.abs(finalX) >= totalOriginalWidth * 2) {
           x.set(finalX + totalOriginalWidth);
         } else if (finalX > 0) {
@@ -176,7 +167,6 @@ function OverviewGalleryCarousel({
     });
   };
 
-  // Image click
   const handleImageClick = (realIndex: number) => {
     if (!isDragging.current) {
       setSelectedIndex(realIndex);
@@ -185,9 +175,9 @@ function OverviewGalleryCarousel({
 
   if (!images || images.length === 0) {
     return (
-      <div className="p-8 text-center bg-neutral-900 border border-neutral-800 text-xs text-neutral-500 font-medium rounded-xs">
-        No gallery images available
-      </div>
+      <p className="rounded-xs border border-neutral-800 bg-neutral-900 p-8 text-center text-xs font-medium text-neutral-500">
+        Belum ada foto galeri tersedia
+      </p>
     );
   }
 
@@ -195,11 +185,10 @@ function OverviewGalleryCarousel({
 
   return (
     <section aria-label={`Karusel galeri ${altText}`} className="space-y-4">
-      {/* Carousel list */}
       <div
-        className="relative overflow-hidden cursor-grab active:cursor-grabbing select-none py-1"
         onMouseEnter={() => setIsPaused(true)}
         onMouseLeave={() => setIsPaused(false)}
+        className="relative cursor-grab select-none overflow-hidden py-1 active:cursor-grabbing"
       >
         <motion.div
           style={{ x }}
@@ -210,7 +199,7 @@ function OverviewGalleryCarousel({
           onDragEnd={handleDragEnd}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
-          className="flex gap-4 touch-pan-y"
+          className="flex touch-pan-y gap-4"
         >
           {extendedImages.map((img, idx) => {
             const realIndex = idx % originalLength;
@@ -218,16 +207,16 @@ function OverviewGalleryCarousel({
               <article
                 key={idx}
                 onClick={() => handleImageClick(realIndex)}
-                className="relative aspect-[4/3] w-[85vw] sm:w-[45vw] md:w-[35vw] lg:w-[300px] flex-shrink-0 overflow-hidden bg-neutral-900 border border-neutral-800 cursor-pointer transition-transform duration-300 active:scale-[0.98]"
+                className="relative aspect-[4/3] w-[85vw] shrink-0 cursor-pointer overflow-hidden border border-neutral-800 bg-neutral-900 transition-transform duration-300 active:scale-[0.98] sm:w-[45vw] md:w-[35vw] lg:w-[300px]"
               >
-                <figure className="relative w-full h-full">
+                <figure className="relative m-0 h-full w-full">
                   <Image
                     src={img}
                     alt={`${altText} - foto ke-${realIndex + 1}`}
                     fill
                     quality={75}
                     sizes="(max-width: 640px) 85vw, (max-width: 1024px) 45vw, 300px"
-                    className="object-cover pointer-events-none"
+                    className="pointer-events-none object-cover"
                   />
                 </figure>
               </article>
@@ -236,7 +225,6 @@ function OverviewGalleryCarousel({
         </motion.div>
       </div>
 
-      {/* Dots navigation */}
       {originalLength > 1 && (
         <nav
           aria-label="Navigasi slide foto"
@@ -248,9 +236,9 @@ function OverviewGalleryCarousel({
               type="button"
               onClick={() => handleDotClick(idx)}
               aria-label={`Buka slide foto ${idx + 1}`}
-              className={`h-2 w-2 rounded-full transition-all duration-300 focus:outline-none ${
+              className={`h-2 w-2 cursor-pointer rounded-full transition-all duration-300 focus:outline-none ${
                 currentIndex % originalLength === idx
-                  ? "bg-white scale-125"
+                  ? "scale-125 bg-white"
                   : "bg-neutral-700 hover:bg-neutral-500"
               }`}
             />
@@ -258,36 +246,32 @@ function OverviewGalleryCarousel({
         </nav>
       )}
 
-      {/* Lightbox modal */}
       <AnimatePresence>
         {selectedImage && selectedIndex !== null && (
           <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Tampilan foto ${altText}`}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.15 }}
             onClick={() => setSelectedIndex(null)}
-            role="dialog"
-            aria-modal="true"
-            aria-label={`Tampilan foto ${altText}`}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/95 backdrop-blur-md p-4 cursor-zoom-out"
+            className="fixed inset-0 z-50 flex cursor-zoom-out items-center justify-center bg-black/95 p-4 backdrop-blur-md"
           >
-            {/* Close button */}
             <button
               type="button"
               onClick={() => setSelectedIndex(null)}
               aria-label="Tutup gambar"
-              className="absolute top-5 right-5 text-neutral-400 hover:text-white text-3xl font-light cursor-pointer z-50 leading-none p-2 focus:outline-none transition-colors"
+              className="absolute right-5 top-5 z-50 cursor-pointer p-2 text-3xl font-light leading-none text-neutral-400 transition-colors hover:text-white focus:outline-none"
             >
               ✕
             </button>
 
-            {/* Lightbox content */}
             <div
-              className="relative w-full h-full max-w-6xl max-h-[85vh] flex items-center justify-center"
               onClick={(e) => e.stopPropagation()}
+              className="relative flex h-full max-h-[85vh] w-full max-w-6xl items-center justify-center"
             >
-              {/* Prev button */}
               {originalLength > 1 && (
                 <button
                   type="button"
@@ -300,14 +284,15 @@ function OverviewGalleryCarousel({
                     );
                   }}
                   aria-label="Foto sebelumnya"
-                  className="absolute left-1 md:-left-10 z-50 text-neutral-400 hover:text-white cursor-pointer p-1 focus:outline-none transition-colors"
+                  className="absolute left-1 z-50 cursor-pointer p-1 text-neutral-400 transition-colors hover:text-white focus:outline-none md:-left-10"
                 >
                   <svg
-                    className="w-8 h-12 md:w-10 md:h-16"
+                    aria-hidden="true"
+                    viewBox="0 0 24 24"
                     fill="none"
                     stroke="currentColor"
                     strokeWidth="3.5"
-                    viewBox="0 0 24 24"
+                    className="h-12 w-8 md:h-16 md:w-10"
                   >
                     <path
                       strokeLinecap="square"
@@ -318,19 +303,17 @@ function OverviewGalleryCarousel({
                 </button>
               )}
 
-              {/* Preview image */}
-              <figure className="relative w-full h-full flex items-center justify-center">
+              <figure className="relative m-0 flex h-full w-full items-center justify-center">
                 <Image
                   src={selectedImage}
                   alt={`${altText} - foto ke-${selectedIndex + 1}`}
                   fill
                   quality={85}
-                  className="object-contain select-none"
                   priority
+                  className="select-none object-contain"
                 />
               </figure>
 
-              {/* Next button */}
               {originalLength > 1 && (
                 <button
                   type="button"
@@ -341,14 +324,15 @@ function OverviewGalleryCarousel({
                     );
                   }}
                   aria-label="Foto selanjutnya"
-                  className="absolute right-1 md:-right-10 z-50 text-neutral-400 hover:text-white cursor-pointer p-1 focus:outline-none transition-colors"
+                  className="absolute right-1 z-50 cursor-pointer p-1 text-neutral-400 transition-colors hover:text-white focus:outline-none md:-right-10"
                 >
                   <svg
-                    className="w-8 h-12 md:w-10 md:h-16"
+                    aria-hidden="true"
+                    viewBox="0 0 24 24"
                     fill="none"
                     stroke="currentColor"
                     strokeWidth="3.5"
-                    viewBox="0 0 24 24"
+                    className="h-12 w-8 md:h-16 md:w-10"
                   >
                     <path
                       strokeLinecap="square"
@@ -389,17 +373,12 @@ export default function CarDetailContent({
   const combinedImages =
     combinedGallery.length > 0 ? combinedGallery : overviewImages;
 
-  const navItems = [
-    { id: "overview", label: "OVERVIEW" },
-    { id: "spesifikasi", label: "SPECIFICATIONS" },
-    { id: "eksterior", label: "EXTERIOR" },
-    { id: "interior", label: "INTERIOR" },
-  ];
-
   return (
-    <main className="space-y-12">
-      {/* Hero section */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
+    <div className="space-y-12">
+      <section
+        aria-label="Galeri Utama Kendaraan"
+        className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12 lg:gap-12"
+      >
         <div className="lg:col-span-7">
           <ImageGallery images={overviewImages} altText={carTitle} />
         </div>
@@ -407,19 +386,20 @@ export default function CarDetailContent({
         <aside className="lg:col-span-5">{children}</aside>
       </section>
 
-      {/* Tabs & Content */}
-      <section className="space-y-8">
-        {/* Navigasi */}
-        <nav className="sm:top-20 z-20 bg-neutral-950 py-3 border-b border-neutral-800">
-          <ul className="flex items-center gap-8 overflow-x-auto whitespace-nowrap scrollbar-none touch-pan-x px-1">
-            {navItems.map((item) => {
+      <section aria-label="Informasi Detail Kendaraan" className="space-y-8">
+        <nav
+          aria-label="Tab Detail Kendaraan"
+          className="z-20 border-b border-neutral-800 bg-neutral-950 py-3 sm:top-20"
+        >
+          <ul className="scrollbar-none flex touch-pan-x items-center gap-8 overflow-x-auto whitespace-nowrap px-1">
+            {TAB_ITEMS.map((item) => {
               const isActive = activeTab === item.id;
               return (
-                <li key={item.id} className="flex-shrink-0">
+                <li key={item.id} className="shrink-0">
                   <button
                     type="button"
                     onClick={() => setActiveTab(item.id)}
-                    className={`relative py-2 text-xs sm:text-sm md:text-base tracking-[0.15em] font-semibold uppercase transition-colors duration-200 inline-block cursor-pointer ${
+                    className={`relative inline-block cursor-pointer py-2 text-xs font-semibold uppercase tracking-[0.15em] transition-colors duration-200 sm:text-sm md:text-base ${
                       isActive
                         ? "text-white"
                         : "text-neutral-400 hover:text-neutral-200"
@@ -444,25 +424,31 @@ export default function CarDetailContent({
           </ul>
         </nav>
 
-        {/* Tab content */}
         <div className="space-y-12 pt-2">
           {activeTab === "overview" && (
             <>
-              {/* Specifications */}
-              <section className="space-y-3 bg-neutral-900 border border-neutral-800 p-6 rounded-xs">
-                <h2 className="text-base md:text-[20px] font-bold uppercase tracking-[0.15em] text-white">
-                  Specifications
+              <section
+                aria-labelledby="heading-spesifikasi-ringkasan"
+                className="space-y-3 rounded-xs border border-neutral-800 bg-neutral-900 p-6"
+              >
+                <h2
+                  id="heading-spesifikasi-ringkasan"
+                  className="text-base font-bold uppercase tracking-[0.15em] text-white md:text-[20px]"
+                >
+                  Spesifikasi
                 </h2>
-                <p className="text-sm md:text-base leading-relaxed text-neutral-300 whitespace-pre-line font-normal tracking-wide">
+                <p className="whitespace-pre-line text-sm font-normal leading-relaxed tracking-wide text-neutral-300 md:text-base">
                   {car.description ||
-                    "No additional specification description available for this unit."}
+                    "Belum ada deskripsi spesifikasi tambahan untuk unit ini."}
                 </p>
               </section>
 
-              {/* Gallery */}
-              <section className="space-y-4">
-                <h2 className="text-base md:text-[20px] font-bold uppercase tracking-[0.15em] text-white">
-                  Gallery
+              <section aria-labelledby="heading-galeri" className="space-y-4">
+                <h2
+                  id="heading-galeri"
+                  className="text-base font-bold uppercase tracking-[0.15em] text-white md:text-[20px]"
+                >
+                  Galeri
                 </h2>
                 <OverviewGalleryCarousel
                   images={combinedImages}
@@ -473,25 +459,28 @@ export default function CarDetailContent({
           )}
 
           {activeTab === "spesifikasi" && (
-            <section className="space-y-3 bg-neutral-900 border border-neutral-800 p-6 rounded-xs">
-              <p className="text-sm md:text-base leading-relaxed text-neutral-300 whitespace-pre-line font-normal tracking-wide">
+            <section
+              aria-label="Detail Spesifikasi"
+              className="space-y-3 rounded-xs border border-neutral-800 bg-neutral-900 p-6"
+            >
+              <p className="whitespace-pre-line text-sm font-normal leading-relaxed tracking-wide text-neutral-300 md:text-base">
                 {car.description ||
-                  "No additional specification description available for this unit."}
+                  "Belum ada deskripsi spesifikasi tambahan untuk unit ini."}
               </p>
             </section>
           )}
 
           {activeTab === "eksterior" && (
-            <section className="space-y-4">
+            <section aria-label="Galeri Eksterior" className="space-y-4">
               <CarImageGrid
                 images={exteriorImages}
-                altText={`${carTitle} Exterior`}
+                altText={`${carTitle} Eksterior`}
               />
             </section>
           )}
 
           {activeTab === "interior" && (
-            <section className="space-y-4">
+            <section aria-label="Galeri Interior" className="space-y-4">
               <CarImageGrid
                 images={interiorImages}
                 altText={`${carTitle} Interior`}
@@ -500,6 +489,6 @@ export default function CarDetailContent({
           )}
         </div>
       </section>
-    </main>
+    </div>
   );
 }
