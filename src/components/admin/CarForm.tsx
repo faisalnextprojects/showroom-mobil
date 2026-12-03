@@ -9,9 +9,10 @@ import {
   FuelType,
   CarStatus,
   ConditionType,
+  TRANSMISSION_OPTIONS,
+  FUEL_OPTIONS,
 } from "@/types/cars";
 import { createCar, updateCar } from "@/lib/actions/car";
-import { TRANSMISSION_OPTIONS, FUEL_OPTIONS } from "@/lib/constants/inventory";
 import { createClient } from "@/lib/supabase/client";
 
 const BRANDS = [
