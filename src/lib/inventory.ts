@@ -1,7 +1,7 @@
 export const INVENTORY_PATH = "/cars/inventor";
 
 export const INVENTORY_GRID_CLASS =
-  "grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4 xl:gap-5";
+  "grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4 xl:gap-2";
 
 export const CONDITION_FILTERS = [
   { label: "Semua Kondisi", value: "" },

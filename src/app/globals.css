@@ -17,10 +17,11 @@
   --color-ink: #12243a; /* teks isi */
   --color-muted: #5f6f82; /* teks sekunder */
   --color-line: #e3e6eb; /* border & divider */
+    --color-second: #C60000; /* border & divider */
 }
 
 @theme inline {
-  --font-sans: var(--font-inter);
+  --font-sans: var(--font-tofino), system-ui, -apple-system, sans-serif;
 }
 
 :root {
@@ -31,7 +32,7 @@
 body {
   background-color: var(--background);
   color: var(--foreground);
-  font-family: var(--font-inter), system-ui, -apple-system, sans-serif;
+  font-family: var(--font-tofino), system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }

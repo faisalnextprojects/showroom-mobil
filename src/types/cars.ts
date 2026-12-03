@@ -5,15 +5,23 @@ export type TransmissionType =
   | "CVT";
 export type FuelType = "Petrol" | "Diesel" | "Hybrid" | "Electric";
 
-// TAMBAHKAN "booked" DI SINI:
 export type CarStatus = "available" | "booked" | "sold" | "reserved";
 
 export const CONDITION_OPTIONS: ConditionType[] = ["New", "Used", "Exclusive"];
+
+// Label tampilan di UI (nilai di database tetap New / Used / Exclusive)
+export const CONDITION_LABELS: Record<ConditionType, string> = {
+  New: "Baru",
+  Used: "Bekas",
+  Exclusive: "Eksklusif",
+};
+
 export const TRANSMISSION_OPTIONS: TransmissionType[] = [
   "Automatic Transmission",
   "Manual Transmission",
   "CVT",
 ];
+
 export const FUEL_OPTIONS: FuelType[] = [
   "Petrol",
   "Diesel",

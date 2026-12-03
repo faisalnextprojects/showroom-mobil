@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import type { MouseEvent, ReactNode } from "react";
+import type { MouseEvent } from "react";
 import { Car } from "@/types/cars";
 import { incrementCarViews } from "@/lib/actions/car";
 import CarBadge from "@/components/sections/CarBadge";
@@ -25,16 +25,40 @@ const CARD_BASE =
 
 const DESCRIPTION_ROW = "h-8 sm:h-9";
 
+/**
+ * Clip-path lingkaran bergerigi (seal/starburst).
+ * TEETH   : jumlah gerigi
+ * OUTER   : radius ujung gerigi (%)
+ * INNER   : radius lekukan gerigi (%)
+ */
+const SCALLOP_CLIP = (() => {
+  const TEETH = 18;
+  const OUTER = 50;
+  const INNER = 43;
+  const points: string[] = [];
+
+  for (let i = 0; i < TEETH * 2; i++) {
+    const angle = (i * Math.PI) / TEETH - Math.PI / 2;
+    const radius = i % 2 === 0 ? OUTER : INNER;
+    const x = 50 + radius * Math.cos(angle);
+    const y = 50 + radius * Math.sin(angle);
+    points.push(`${x.toFixed(2)}% ${y.toFixed(2)}%`);
+  }
+
+  return `polygon(${points.join(",")})`;
+})();
+
 const CARD_STYLES = {
   default: {
-    header: "flex h-9 items-start justify-between gap-2 sm:h-[2.375rem]",
+    header: "flex h-12 items-start justify-between gap-2 sm:h-[3.25rem]",
     brand:
       "min-w-0 truncate py-0.5 text-sm font-normal uppercase italic leading-tight text-secondary sm:text-base",
     priceBlock: "flex shrink-0 flex-col items-end gap-0.5",
-    priceRow: "flex items-center gap-1.5",
-    price: "px-2 text-sm sm:text-base",
+    priceRow: "flex flex-row-reverse items-center gap-1.5 sm:flex-row",
+    // padding sama di semua sisi (simetris)
+    price: "p-1.5 text-sm sm:p-2 sm:text-base",
     strike: "text-[11px]",
-    badge: "px-2 text-[11px] sm:text-xs",
+    badge: "h-8 w-8 text-[10px] sm:h-9 sm:w-9 sm:text-xs",
     title:
       "flex items-end justify-between gap-2 border-b-2 border-accent pb-0.5",
     titleText: "flex-1 truncate text-base sm:text-xl",
@@ -43,7 +67,7 @@ const CARD_STYLES = {
     skeleton: {
       brand: "mt-1 h-4 w-24 sm:w-32",
       priceBlock: "items-end",
-      price: "h-6 w-24 sm:w-28",
+      price: "h-8 w-24 sm:h-9 sm:w-28",
       strike: "w-16",
       titleBar: "mb-0.5 h-5 w-3/5 sm:h-6",
       metaBar: "mb-1 w-16 sm:w-20",
@@ -51,15 +75,18 @@ const CARD_STYLES = {
   },
   dense: {
     header:
-      "flex min-h-[3.25rem] flex-col gap-1 min-[1800px]:min-h-10 min-[1800px]:flex-row min-[1800px]:items-start min-[1800px]:justify-between min-[1800px]:gap-2",
+      "flex min-h-[4rem] flex-col gap-1 min-[1800px]:min-h-[3.25rem] min-[1800px]:flex-row min-[1800px]:items-start min-[1800px]:justify-between min-[1800px]:gap-2",
     brand:
       "min-w-0 break-words py-0.5 text-xs font-normal uppercase italic leading-tight text-secondary sm:text-sm min-[1800px]:text-base",
     priceBlock:
       "flex flex-col items-start gap-0.5 min-[1800px]:shrink-0 min-[1800px]:items-end",
-    priceRow: "flex flex-wrap items-center gap-1 min-[1800px]:gap-1.5",
-    price: "px-1.5 text-xs sm:px-2 sm:text-sm min-[1800px]:text-base",
+    priceRow:
+      "flex flex-row-reverse flex-wrap items-center gap-1 sm:flex-row min-[1800px]:gap-1.5",
+    // padding sama di semua sisi (simetris)
+    price: "p-1.5 text-xs sm:text-sm min-[1800px]:p-2 min-[1800px]:text-base",
     strike: "text-[10px] sm:text-[11px]",
-    badge: "px-1.5 text-[10px] sm:px-2 sm:text-xs",
+    badge:
+      "h-8 w-8 text-[10px] min-[1800px]:h-9 min-[1800px]:w-9 min-[1800px]:text-xs",
     title:
       "flex flex-col gap-0.5 border-b-2 border-accent pb-0.5 min-[1800px]:flex-row min-[1800px]:items-end min-[1800px]:justify-between min-[1800px]:gap-2",
     titleText:
@@ -69,7 +96,7 @@ const CARD_STYLES = {
     skeleton: {
       brand: "mt-0.5 h-3.5 w-20 sm:h-4 sm:w-24",
       priceBlock: "items-start min-[1800px]:items-end",
-      price: "h-5 w-24 sm:w-28",
+      price: "h-8 w-24 sm:w-28",
       strike: "w-14",
       titleBar: "mb-0.5 h-4 w-4/5 sm:h-5",
       metaBar: "mb-1 w-16 sm:w-20",
@@ -213,14 +240,10 @@ function BookedOverlay({ textClassName }: { textClassName: string }) {
   );
 }
 
-function BadgeAnchor({ children }: { children: ReactNode }) {
-  return (
-    <div className="pointer-events-none absolute left-0 top-0 z-10">
-      {children}
-    </div>
-  );
-}
-
+/**
+ * Badge diskon: lingkaran bergerigi, teks tepat di tengah.
+ * Ukuran diatur lewat className (h-* w-* text-*).
+ */
 function DiscountBadge({
   percentage,
   className,
@@ -229,8 +252,9 @@ function DiscountBadge({
   className: string;
 }) {
   return (
-    <span 
-      className={`shrink-0 bg-red-600 py-1 font-extrabold uppercase tracking-wider text-primary ${className}`}
+    <span
+      style={{ clipPath: SCALLOP_CLIP }}
+      className={`inline-flex shrink-0 items-center justify-center bg-red-600 font-extrabold uppercase leading-none tracking-tight text-primary ${className}`}
     >
       {percentage}%
     </span>
@@ -304,15 +328,9 @@ export default function CarCard({ car, variant = "default" }: CarCardProps) {
 
   if (isCompact) {
     return (
-      <article className={`${CARD_BASE} ${interactionClassName}`}>
+      <article className={`relative ${CARD_BASE} ${interactionClassName}`}>
         <Link {...linkProps} className={`flex flex-col ${linkStateClassName}`}>
           <figure className="relative m-1.5 h-28 overflow-hidden bg-surface sm:m-2 sm:h-40">
-            {car.condition && showPromotions && (
-              <BadgeAnchor>
-                <CarBadge condition={car.condition} size="compact" />
-              </BadgeAnchor>
-            )}
-
             {isBooked && <BookedOverlay textClassName="text-[10px]" />}
 
             <Image
@@ -328,11 +346,16 @@ export default function CarCard({ car, variant = "default" }: CarCardProps) {
             />
           </figure>
 
+          {/* Di luar figure agar bisa keluar dari tepi gambar (efek ribbon) */}
+          {car.condition && showPromotions && (
+            <CarBadge condition={car.condition} size="compact" />
+          )}
+
           <footer className="flex h-9 items-center justify-center gap-1.5 border-t-2 border-accent px-2">
             {showDiscount && (
               <DiscountBadge
                 percentage={discountPercentage}
-                className="px-1.5 text-[9px]"
+                className="h-7 w-7 text-[9px]"
               />
             )}
             <h3 className="truncate text-center text-[11px] font-bold uppercase tracking-tight text-secondary sm:text-sm">
@@ -353,12 +376,6 @@ export default function CarCard({ car, variant = "default" }: CarCardProps) {
         className={`flex h-full flex-col ${linkStateClassName}`}
       >
         <figure className="relative m-2 aspect-[16/10] overflow-hidden bg-surface sm:m-2.5">
-          {car.condition && showPromotions && (
-            <BadgeAnchor>
-              <CarBadge condition={car.condition} />
-            </BadgeAnchor>
-          )}
-
           {isBooked && <BookedOverlay textClassName={styles.booked} />}
 
           <Image
@@ -374,6 +391,11 @@ export default function CarCard({ car, variant = "default" }: CarCardProps) {
           />
         </figure>
 
+        {/* Di luar figure agar bisa keluar dari tepi gambar (efek ribbon) */}
+        {car.condition && showPromotions && (
+          <CarBadge condition={car.condition} />
+        )}
+
         <div className="flex flex-1 flex-col px-2 pb-2.5 sm:px-2.5 sm:pb-3">
           <header className={styles.header}>
             <p className={styles.brand}>{brandLabel}</p>
@@ -388,7 +410,7 @@ export default function CarCard({ car, variant = "default" }: CarCardProps) {
                 )}
                 <data
                   value={finalPrice}
-                  className={`whitespace-nowrap py-0.5 font-semibold leading-tight ${styles.price} ${
+                  className={`whitespace-nowrap font-semibold leading-none ${styles.price} ${
                     isBooked
                       ? "bg-line text-muted"
                       : "bg-secondary text-primary"

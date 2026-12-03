@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useRef, useEffect, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
+import type { ComponentProps } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CarCardSkeleton } from "@/components/sections/CarCard";
 import { INVENTORY_GRID_CLASS, INVENTORY_PATH } from "@/lib/inventory";
@@ -67,14 +68,9 @@ const SORT_OPTIONS = [
   { label: "Tahun Terlama", value: "year_asc" },
 ];
 
-interface FilterValues {
-  brand?: string;
-  condition?: string;
-  transmission?: string;
-  fuel_type?: string;
-  max_price?: string;
-  max_km?: string;
-}
+const SKELETON_COUNT = 8;
+
+const SIDEBAR_STICKY_CLASS = "lg:sticky lg:top-28 lg:self-start";
 
 type FilterKey =
   | "brand"
@@ -84,6 +80,32 @@ type FilterKey =
   | "max_km";
 
 type DraftFilters = Record<FilterKey, string>;
+
+interface FilterValues {
+  brand?: string;
+  condition?: string;
+  transmission?: string;
+  fuel_type?: string;
+  max_price?: string;
+  max_km?: string;
+}
+
+interface SelectOption {
+  label: string;
+  value: string;
+}
+
+type SelectVariant = "default" | "solid" | "outline";
+
+type SkeletonVariant = ComponentProps<typeof CarCardSkeleton>["variant"];
+
+interface FilterField {
+  key: FilterKey;
+  id: string;
+  label: string;
+  options: (string | SelectOption)[];
+  placeholder: string;
+}
 
 const FILTER_KEYS: FilterKey[] = [
   "brand",
@@ -101,18 +123,7 @@ const EMPTY_FILTERS: DraftFilters = {
   max_km: "",
 };
 
-interface CustomSelectOption {
-  label: string;
-  value: string;
-}
-
-const FILTER_FIELDS: {
-  key: FilterKey;
-  id: string;
-  label: string;
-  options: (string | CustomSelectOption)[];
-  placeholder: string;
-}[] = [
+const FILTER_FIELDS: FilterField[] = [
   {
     key: "brand",
     id: "filter-brand",
@@ -163,12 +174,38 @@ interface CustomSelectProps {
   id: string;
   label: string;
   value: string;
-  options: (string | CustomSelectOption)[];
+  options: (string | SelectOption)[];
   placeholder: string;
-  onChange: (val: string) => void;
+  onChange: (value: string) => void;
   className?: string;
   hideLabel?: boolean;
-  variant?: "default" | "solid" | "outline";
+  variant?: SelectVariant;
+}
+
+function normalizeOptions(options: (string | SelectOption)[]): SelectOption[] {
+  return options.map((option) =>
+    typeof option === "string" ? { label: option, value: option } : option,
+  );
+}
+
+function getButtonTone(variant: SelectVariant, isOpen: boolean) {
+  if (variant === "solid") {
+    return "border-2 border-secondary bg-secondary text-primary hover:border-secondary-dark hover:bg-secondary-dark";
+  }
+
+  if (variant === "outline") {
+    return "border-2 border-secondary bg-primary text-secondary-dark hover:bg-surface";
+  }
+
+  return `border bg-primary text-secondary-dark ${
+    isOpen ? "border-secondary" : "border-line hover:border-secondary"
+  }`;
+}
+
+function getOptionClass(isSelected: boolean) {
+  return `cursor-pointer px-4 py-3 text-[11px] font-bold uppercase tracking-wider transition-colors xl:text-xs ${
+    isSelected ? "bg-secondary text-primary" : "text-secondary hover:bg-surface"
+  }`;
 }
 
 function CustomSelect({
@@ -183,62 +220,45 @@ function CustomSelect({
   variant = "default",
 }: CustomSelectProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const dropdownRef = useRef<HTMLDivElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
 
-  const normalizedOptions: CustomSelectOption[] = options.map((opt) =>
-    typeof opt === "string" ? { label: opt, value: opt } : opt,
+  const normalizedOptions = normalizeOptions(options);
+  const selectedOption = normalizedOptions.find(
+    (option) => option.value === value,
   );
-
-  const selectedOption = normalizedOptions.find((opt) => opt.value === value);
-
   const isBlock = variant !== "default";
-  const buttonTone =
-    variant === "solid"
-      ? "border-2 border-secondary bg-secondary text-primary hover:border-secondary-dark hover:bg-secondary-dark"
-      : variant === "outline"
-        ? "border-2 border-secondary bg-primary text-secondary-dark hover:bg-surface"
-        : `border bg-primary text-secondary-dark ${
-            isOpen ? "border-secondary" : "border-line hover:border-secondary"
-          }`;
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
-      if (
-        dropdownRef.current &&
-        !dropdownRef.current.contains(event.target as Node)
-      ) {
+      if (!containerRef.current?.contains(event.target as Node)) {
         setIsOpen(false);
       }
     };
+
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "Escape") setIsOpen(false);
-  };
+  const toggle = () => setIsOpen((prev) => !prev);
 
-  const selectValue = (nextValue: string) => {
+  const select = (nextValue: string) => {
     onChange(nextValue);
     setIsOpen(false);
   };
 
-  const getOptionClass = (isSelected: boolean) =>
-    `cursor-pointer px-4 py-3 text-[11px] font-bold uppercase tracking-wider transition-colors xl:text-xs ${
-      isSelected
-        ? "bg-secondary text-primary"
-        : "text-secondary hover:bg-surface"
-    }`;
+  const handleKeyDown = (event: React.KeyboardEvent) => {
+    if (event.key === "Escape") setIsOpen(false);
+  };
 
   return (
     <div
-      ref={dropdownRef}
+      ref={containerRef}
       onKeyDown={handleKeyDown}
       className={`relative flex flex-col gap-1.5 ${className}`}
     >
       <label
         htmlFor={id}
-        onClick={() => setIsOpen((prev) => !prev)}
+        onClick={toggle}
         className={
           hideLabel
             ? "sr-only"
@@ -253,12 +273,12 @@ function CustomSelect({
         type="button"
         aria-haspopup="listbox"
         aria-expanded={isOpen}
-        onClick={() => setIsOpen((prev) => !prev)}
+        onClick={toggle}
         className={`flex w-full items-center rounded-none px-3.5 py-2.5 font-bold uppercase tracking-wider transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-secondary focus:ring-offset-2 focus:ring-offset-surface ${
           isBlock
             ? "relative h-12 justify-center text-xs"
             : "h-12 justify-between text-[11px] xl:h-14 xl:text-xs"
-        } ${buttonTone}`}
+        } ${getButtonTone(variant, isOpen)}`}
       >
         <span className={`truncate ${isBlock ? "px-6" : ""}`}>
           {selectedOption ? selectedOption.label : placeholder}
@@ -271,11 +291,7 @@ function CustomSelect({
             isBlock ? "absolute right-3.5" : "ml-2"
           } ${variant === "solid" ? "fill-primary" : "fill-secondary"}`}
         >
-          {isOpen ? (
-            <path d="M12 8l8 8H4l8-8z" />
-          ) : (
-            <path d="M12 16L4 8h16l-8 8z" />
-          )}
+          <path d={isOpen ? "M12 8l8 8H4l8-8z" : "M12 16L4 8h16l-8 8z"} />
         </svg>
       </button>
 
@@ -289,26 +305,81 @@ function CustomSelect({
           <li
             role="option"
             aria-selected={value === ""}
-            onClick={() => selectValue("")}
+            onClick={() => select("")}
             className={getOptionClass(value === "")}
           >
             {placeholder}
           </li>
 
-          {normalizedOptions.map((opt) => (
+          {normalizedOptions.map((option) => (
             <li
-              key={opt.value}
+              key={option.value}
               role="option"
-              aria-selected={value === opt.value}
-              onClick={() => selectValue(opt.value)}
-              className={getOptionClass(value === opt.value)}
+              aria-selected={value === option.value}
+              onClick={() => select(option.value)}
+              className={getOptionClass(value === option.value)}
             >
-              {opt.label}
+              {option.label}
             </li>
           ))}
         </ul>
       )}
     </div>
+  );
+}
+
+function SubmitLabel({
+  isPending,
+  idleLabel,
+}: {
+  isPending: boolean;
+  idleLabel: string;
+}) {
+  if (!isPending) return <>{idleLabel}</>;
+
+  return (
+    <span className="flex items-center gap-2">
+      <svg
+        aria-hidden="true"
+        xmlns="http://www.w3.org/2000/svg"
+        fill="none"
+        viewBox="0 0 24 24"
+        className="h-4 w-4 animate-spin text-current"
+      >
+        <circle
+          cx="12"
+          cy="12"
+          r="10"
+          stroke="currentColor"
+          strokeWidth="4"
+          className="opacity-25"
+        />
+        <path
+          fill="currentColor"
+          d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+          className="opacity-75"
+        />
+      </svg>
+      <span>Mencari...</span>
+    </span>
+  );
+}
+
+function SkeletonGrid({
+  className,
+  variant,
+}: {
+  className: string;
+  variant?: SkeletonVariant;
+}) {
+  return (
+    <section aria-label="Memuat Daftar Kendaraan">
+      <div className={className}>
+        {Array.from({ length: SKELETON_COUNT }).map((_, index) => (
+          <CarCardSkeleton key={index} variant={variant} />
+        ))}
+      </div>
+    </section>
   );
 }
 
@@ -325,34 +396,34 @@ export default function InventoryFilter({
   const [isPending, startTransition] = useTransition();
   const [isFilterOpen, setIsFilterOpen] = useState(false);
 
-  const getIncomingFilter = (key: FilterKey) =>
-    currentFilters?.[key] ?? filters?.[key] ?? searchParams.get(key) ?? "";
+  const isSidebar = layout === "sidebar";
+  const paramsString = searchParams.toString();
+  const currentSort = searchParams.get("sort") ?? "";
 
-  const readIncomingFilters = (): DraftFilters => ({
-    brand: getIncomingFilter("brand"),
-    condition: getIncomingFilter("condition"),
-    transmission: getIncomingFilter("transmission"),
-    max_price: getIncomingFilter("max_price"),
-    max_km: getIncomingFilter("max_km"),
-  });
+  const readIncomingFilters = (): DraftFilters => {
+    const incoming = { ...EMPTY_FILTERS };
+
+    FILTER_KEYS.forEach((key) => {
+      incoming[key] =
+        currentFilters?.[key] ?? filters?.[key] ?? searchParams.get(key) ?? "";
+    });
+
+    return incoming;
+  };
 
   const [draftFilters, setDraftFilters] =
     useState<DraftFilters>(readIncomingFilters);
-  const [prevParamsString, setPrevParamsString] = useState(() =>
-    searchParams.toString(),
-  );
+  const [prevParamsString, setPrevParamsString] = useState(paramsString);
 
-  const currentParamsString = searchParams.toString();
-
-  if (prevParamsString !== currentParamsString) {
-    setPrevParamsString(currentParamsString);
+  if (prevParamsString !== paramsString) {
+    setPrevParamsString(paramsString);
     setDraftFilters(readIncomingFilters());
   }
 
-  const currentSort = searchParams.get("sort") ?? "";
+  const hasActiveFilters = Object.values(draftFilters).some(Boolean);
 
   const pushParams = (mutate: (params: URLSearchParams) => void) => {
-    const params = new URLSearchParams(searchParams.toString());
+    const params = new URLSearchParams(paramsString);
     mutate(params);
     params.delete("page");
 
@@ -367,8 +438,8 @@ export default function InventoryFilter({
     setDraftFilters((prev) => ({ ...prev, [key]: value }));
   };
 
-  const handleSearchSubmit = (e?: React.FormEvent) => {
-    e?.preventDefault();
+  const handleSubmit = (event: React.FormEvent) => {
+    event.preventDefault();
 
     if (onChange) {
       onChange(draftFilters);
@@ -405,54 +476,21 @@ export default function InventoryFilter({
     });
   };
 
-  const hasActiveFilters = Object.values(draftFilters).some(Boolean);
+  const fields = FILTER_FIELDS.map((field) => (
+    <CustomSelect
+      key={field.key}
+      id={field.id}
+      label={field.label}
+      value={draftFilters[field.key]}
+      options={field.options}
+      placeholder={field.placeholder}
+      onChange={(value) => handleDraftChange(field.key, value)}
+      variant={isSidebar ? "solid" : "default"}
+      hideLabel={isSidebar}
+    />
+  ));
 
-  const renderFields = () =>
-    FILTER_FIELDS.map((field) => (
-      <CustomSelect
-        key={field.key}
-        id={field.id}
-        label={field.label}
-        value={draftFilters[field.key]}
-        options={field.options}
-        placeholder={field.placeholder}
-        onChange={(val) => handleDraftChange(field.key, val)}
-        variant={layout === "sidebar" ? "solid" : "default"}
-        hideLabel={layout === "sidebar"}
-      />
-    ));
-
-  const renderSubmitContent = (idleLabel: string) =>
-    isPending ? (
-      <span className="flex items-center gap-2">
-        <svg
-          aria-hidden="true"
-          xmlns="http://www.w3.org/2000/svg"
-          fill="none"
-          viewBox="0 0 24 24"
-          className="h-4 w-4 animate-spin text-current"
-        >
-          <circle
-            cx="12"
-            cy="12"
-            r="10"
-            stroke="currentColor"
-            strokeWidth="4"
-            className="opacity-25"
-          />
-          <path
-            fill="currentColor"
-            d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-            className="opacity-75"
-          />
-        </svg>
-        <span>Mencari...</span>
-      </span>
-    ) : (
-      idleLabel
-    );
-
-  if (layout === "sidebar") {
+  if (isSidebar) {
     return (
       <div className="mx-auto w-full max-w-[1800px] px-4 pt-4 sm:px-8 xl:px-12">
         <div className="grid gap-y-4 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-x-6 xl:grid-cols-[18rem_minmax(0,1fr)]">
@@ -481,9 +519,9 @@ export default function InventoryFilter({
 
           <aside
             aria-label="Filter Kendaraan"
-            className={`${isFilterOpen ? "block" : "hidden"} z-30 lg:col-start-1 lg:row-start-2 lg:sticky lg:top-28 lg:block lg:self-start`}
+            className={`${isFilterOpen ? "block" : "hidden"} z-30 lg:col-start-1 lg:row-start-2 lg:block ${SIDEBAR_STICKY_CLASS}`}
           >
-            <form onSubmit={handleSearchSubmit}>
+            <form onSubmit={handleSubmit}>
               <fieldset className="m-0 border-0 p-0">
                 <legend className="sr-only">
                   Parameter Pencarian Kendaraan
@@ -503,14 +541,17 @@ export default function InventoryFilter({
                   </button>
                 </div>
 
-                <div className="flex flex-col gap-2">{renderFields()}</div>
+                <div className="flex flex-col gap-2">{fields}</div>
 
                 <button
                   type="submit"
                   disabled={isPending}
                   className="mt-3 inline-flex h-12 w-full cursor-pointer items-center justify-center border-2 border-secondary bg-primary text-sm font-extrabold uppercase tracking-wide text-secondary transition-colors hover:bg-secondary hover:text-primary focus:outline-none focus:ring-2 focus:ring-secondary focus:ring-offset-2 focus:ring-offset-surface disabled:opacity-70"
                 >
-                  {renderSubmitContent("Terapkan Filter")}
+                  <SubmitLabel
+                    isPending={isPending}
+                    idleLabel="Terapkan Filter"
+                  />
                 </button>
 
                 <div className="mt-4 border-b-[3px] border-accent" />
@@ -520,13 +561,7 @@ export default function InventoryFilter({
 
           <div className="min-w-0 lg:col-start-2 lg:row-start-2">
             {isPending ? (
-              <section aria-label="Memuat Daftar Kendaraan">
-                <div className={INVENTORY_GRID_CLASS}>
-                  {Array.from({ length: 8 }).map((_, i) => (
-                    <CarCardSkeleton key={i} variant="dense" />
-                  ))}
-                </div>
-              </section>
+              <SkeletonGrid className={INVENTORY_GRID_CLASS} variant="dense" />
             ) : (
               children
             )}
@@ -540,15 +575,15 @@ export default function InventoryFilter({
     <>
       <section
         aria-label="Filter Kendaraan"
-        className="relative left-1/2 z-30 -mt-32 mb-2 w-screen -translate-x-1/2 bg-primary text-secondary shadow-md transition-all sm:-mt-40 sm:mb-10 lg:mt-0 lg:mb-14"
+        className="relative left-1/2 z-30 -mt-32 mb-2 w-screen -translate-x-1/2 bg-primary text-secondary shadow-md transition-all sm:-mt-40 sm:mb-10 lg:mb-14"
       >
         <div className="w-full px-4 py-8 sm:px-8 sm:py-10 xl:px-12 xl:py-12">
-          <form onSubmit={handleSearchSubmit}>
+          <form onSubmit={handleSubmit}>
             <fieldset className="m-0 border-0 p-0">
               <legend className="sr-only">Parameter Pencarian Kendaraan</legend>
 
               <div className="grid grid-cols-2 items-end gap-3 lg:grid-cols-6 xl:gap-5">
-                {renderFields()}
+                {fields}
 
                 <div className="flex h-full flex-col justify-end gap-1.5">
                   {hasActiveFilters && (
@@ -564,9 +599,9 @@ export default function InventoryFilter({
                   <button
                     type="submit"
                     disabled={isPending}
-                    className="inline-flex h-12 w-full cursor-pointer items-center justify-center bg-accent text-lg font-extrabold uppercase italic tracking-[0.2em] text-secondary shadow-md transition-all duration-200 hover:bg-accent-dark focus:outline-none focus:ring-2 focus:ring-accent-dark focus:ring-offset-2 focus:ring-offset-primary active:scale-[0.98] disabled:opacity-70 xl:h-14 xl:text-xl"
+                    className="inline-flex h-12 w-full cursor-pointer items-center justify-center bg-accent text-lg font-extrabold uppercase tracking-[0.2em] text-secondary shadow-md transition-all duration-200 hover:bg-accent-dark focus:outline-none focus:ring-2 focus:ring-accent-dark focus:ring-offset-2 focus:ring-offset-primary active:scale-[0.98] disabled:opacity-70 xl:h-14 xl:text-3xl"
                   >
-                    {renderSubmitContent("Cari")}
+                    <SubmitLabel isPending={isPending} idleLabel="Cari" />
                   </button>
                 </div>
               </div>
@@ -576,13 +611,9 @@ export default function InventoryFilter({
       </section>
 
       {isPending && children ? (
-        <section aria-label="Memuat Daftar Kendaraan" className="pt-2">
-          <div className="grid grid-cols-2 gap-6 lg:grid-cols-4">
-            {Array.from({ length: 8 }).map((_, i) => (
-              <CarCardSkeleton key={i} />
-            ))}
-          </div>
-        </section>
+        <div className="pt-2">
+          <SkeletonGrid className="grid grid-cols-2 gap-6 lg:grid-cols-4" />
+        </div>
       ) : (
         children
       )}

@@ -4,23 +4,14 @@ import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { motion, AnimatePresence, Variants } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faChevronDown,
   faMagnifyingGlass,
 } from "@fortawesome/free-solid-svg-icons";
-import {
-  faWhatsapp,
-  faInstagram,
-  faFacebookF,
-  faYoutube,
-  faXTwitter,
-  faLinkedinIn,
-  IconDefinition,
-} from "@fortawesome/free-brands-svg-icons";
 
-import MobileSearch from "./MobileSearch";
+import MobileHeader from "./mobile-header/MobileHeader";
 import DesktopSearch from "@/components/layout/DesktopSearch";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -38,14 +29,8 @@ interface NavItem {
   condition?: ConditionFilterValue;
 }
 
-interface SocialLink {
-  href: string;
-  label: string;
-  icon: IconDefinition;
-}
-
 const WHATSAPP_URL = "https://wa.me/6283120996468";
-const SEARCH_PLACEHOLDER_TEXT = "Cari Mobil impianmu disini!";
+const SEARCH_PLACEHOLDER_TEXT = "Klik disini untuk mencari mobil";
 
 const NAV_ITEMS: NavItem[] = [
   { href: INVENTORY_PATH, label: "Inventaris", condition: "" },
@@ -58,36 +43,6 @@ const LANGUAGES: { code: Language; label: string }[] = [
   { code: "EN", label: "English" },
   { code: "ID", label: "Indonesia" },
 ];
-
-const SOCIAL_LINKS: readonly SocialLink[] = [
-  { href: WHATSAPP_URL, label: "WhatsApp", icon: faWhatsapp },
-  { href: "https://instagram.com", label: "Instagram", icon: faInstagram },
-  { href: "https://facebook.com", label: "Facebook", icon: faFacebookF },
-  { href: "https://youtube.com", label: "YouTube", icon: faYoutube },
-  { href: "https://twitter.com", label: "X / Twitter", icon: faXTwitter },
-  { href: "https://linkedin.com", label: "LinkedIn", icon: faLinkedinIn },
-] as const;
-
-const SMOOTH_EASE = [0.16, 1, 0.3, 1] as const;
-
-const drawerVariants: Variants = {
-  closed: { x: "-100%", transition: { duration: 0.45, ease: SMOOTH_EASE } },
-  open: { x: "0%", transition: { duration: 0.5, ease: SMOOTH_EASE } },
-};
-
-const menuListVariants: Variants = {
-  closed: { transition: { staggerChildren: 0.03, staggerDirection: -1 } },
-  open: { transition: { staggerChildren: 0.05, delayChildren: 0.1 } },
-};
-
-const menuItemVariants: Variants = {
-  closed: {
-    opacity: 0,
-    x: -40,
-    transition: { duration: 0.3, ease: SMOOTH_EASE },
-  },
-  open: { opacity: 1, x: 0, transition: { duration: 0.4, ease: SMOOTH_EASE } },
-};
 
 function TypewriterPlaceholder({ text }: { text: string }) {
   const [displayedText, setDisplayedText] = useState("");
@@ -140,8 +95,6 @@ export default function Navbar() {
     findConditionFilter(searchParams.get("condition") ?? "")?.value ?? "";
   const isOnInventory = pathname.startsWith(INVENTORY_PATH);
 
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
   const [isDesktopSearchOpen, setIsDesktopSearchOpen] = useState(false);
   const [language, setLanguage] = useState<Language>("EN");
   const [isLangDropdownOpen, setIsLangDropdownOpen] = useState(false);
@@ -162,6 +115,12 @@ export default function Navbar() {
     item.condition === undefined
       ? pathname.startsWith(item.href)
       : isOnInventory && item.condition === activeCondition;
+
+  const mobileLinks = NAV_ITEMS.map((item) => ({
+    label: item.label,
+    href: item.href,
+    isActive: isNavItemActive(item),
+  }));
 
   const handleClearSearch = useCallback(() => {
     setSearchQuery("");
@@ -191,16 +150,6 @@ export default function Navbar() {
     return () => subscription.unsubscribe();
   }, []);
 
-  useEffect(() => {
-    document.body.style.overflow = isMenuOpen ? "hidden" : "unset";
-    return () => {
-      document.body.style.overflow = "unset";
-    };
-  }, [isMenuOpen]);
-
-  const closeMenu = useCallback(() => setIsMenuOpen(false), []);
-  const toggleMenu = useCallback(() => setIsMenuOpen((prev) => !prev), []);
-
   const selectLanguage = (code: Language) => {
     setLanguage(code);
     setIsLangDropdownOpen(false);
@@ -211,44 +160,21 @@ export default function Navbar() {
 
   return (
     <>
-      <header className="fixed left-0 top-0 z-50 w-full bg-primary text-secondary-dark shadow-[0_2px_10px_rgba(0,0,0,0.12)]">
-        <div className="mx-auto flex h-20 w-full max-w-[1400px] items-center justify-between px-4 sm:px-8 lg:px-12">
-          <button
-            type="button"
-            onClick={toggleMenu}
-            className="group relative z-50 flex cursor-pointer items-center gap-3 focus:outline-none lg:hidden"
-            aria-label={isMenuOpen ? "Close menu" : "Open menu"}
-            aria-expanded={isMenuOpen}
-          >
-            <div className="relative flex h-8 w-8 items-center justify-center">
-              <motion.span
-                className="absolute block h-[2px] w-8 origin-center rounded-full bg-secondary transition-colors duration-300 group-hover:bg-secondary-dark"
-                animate={{
-                  rotate: isMenuOpen ? 45 : 0,
-                  y: isMenuOpen ? 0 : -4,
-                }}
-                transition={{ duration: 0.35, ease: SMOOTH_EASE }}
-              />
-              <motion.span
-                className="absolute block h-[2px] w-8 origin-center rounded-full bg-secondary transition-colors duration-300 group-hover:bg-secondary-dark"
-                animate={{
-                  rotate: isMenuOpen ? -45 : 0,
-                  y: isMenuOpen ? 0 : 4,
-                }}
-                transition={{ duration: 0.35, ease: SMOOTH_EASE }}
-              />
-            </div>
-            <span className="hidden text-xs font-semibold uppercase tracking-[0.2em] sm:inline-block">
-              MENU
-            </span>
-          </button>
+      <MobileHeader
+        links={mobileLinks}
+        sellVehicleHref={WHATSAPP_URL}
+        authHref={authHref}
+        authLabel={authLabel}
+      />
 
+      <header className="fixed left-0 top-0 z-50 hidden w-full bg-primary text-secondary-dark shadow-[0_2px_10px_rgba(0,0,0,0.12)] lg:block">
+        <div className="mx-auto flex h-20 w-full max-w-[1400px] items-center justify-between px-12">
           <Link
             href="/cars"
             aria-label="Homepage"
-            className="absolute left-1/2 z-10 flex shrink-0 -translate-x-1/2 items-center lg:static lg:translate-x-0"
+            className="flex shrink-0 items-center focus:outline-none focus:ring-2 focus:ring-secondary-dark focus:ring-offset-2 focus:ring-offset-primary"
           >
-            <figure className="relative m-0 h-10 w-36 sm:h-12 sm:w-52">
+            <figure className="relative m-0 h-12 w-52">
               <Image
                 src="/images/logo.png"
                 alt="Showroom Logo"
@@ -263,7 +189,7 @@ export default function Navbar() {
             type="button"
             onClick={() => setIsDesktopSearchOpen(true)}
             aria-label="Open Search"
-            className="ml-8 hidden h-12 w-72 shrink-0 cursor-pointer items-center gap-3 border-x border-line px-5 text-left transition-colors hover:text-secondary-dark lg:flex"
+            className="ml-8 flex h-12 w-72 shrink-0 cursor-pointer items-center gap-3 border-x border-line px-5 text-left transition-colors hover:text-secondary-dark"
           >
             <FontAwesomeIcon
               icon={faMagnifyingGlass}
@@ -275,7 +201,7 @@ export default function Navbar() {
 
           <nav
             aria-label="Main Navigation"
-            className="ml-auto hidden items-center gap-7 text-[13px] font-bold uppercase tracking-wide lg:flex"
+            className="ml-auto flex items-center gap-7 text-[13px] font-bold uppercase tracking-wide"
           >
             {NAV_ITEMS.map((item) => {
               const isActive = isNavItemActive(item);
@@ -342,157 +268,23 @@ export default function Navbar() {
             </div>
           </nav>
 
-          <div className="ml-6 hidden w-36 shrink-0 flex-col gap-1 lg:flex">
+          <div className="ml-6 flex w-36 shrink-0 flex-col gap-1">
             <a
               href={WHATSAPP_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex h-8 items-center justify-center bg-accent text-[11px] font-extrabold uppercase italic tracking-wider text-secondary-dark transition-colors hover:bg-accent-dark"
+              className="flex h-8 items-center justify-center bg-accent text-[11px] font-extrabold uppercase italic tracking-wider text-secondary-dark transition-all duration-200 hover:bg-accent-dark focus:outline-none focus:ring-2 focus:ring-accent-dark focus:ring-offset-2 focus:ring-offset-primary active:scale-[0.98]"
             >
               Jual Mobil Anda
             </a>
             <Link
               href={authHref}
-              className="flex h-8 items-center justify-center bg-secondary text-[11px] font-extrabold uppercase italic tracking-wider text-primary transition-colors hover:bg-secondary-dark"
+              className="flex h-8 items-center justify-center bg-secondary text-[11px] font-extrabold uppercase italic tracking-wider text-primary transition-all duration-200 hover:bg-secondary-dark focus:outline-none focus:ring-2 focus:ring-secondary-dark focus:ring-offset-2 focus:ring-offset-primary active:scale-[0.98]"
             >
               {authLabel}
             </Link>
           </div>
-
-          <button
-            type="button"
-            onClick={() => setIsMobileSearchOpen(true)}
-            className="flex shrink-0 cursor-pointer items-center justify-center p-2 transition-colors hover:text-secondary-dark lg:hidden"
-            aria-label="Open Mobile Search"
-          >
-            <FontAwesomeIcon
-              icon={faMagnifyingGlass}
-              className="h-5 w-5 text-current"
-              style={{ width: "1.25rem", height: "1.25rem" }}
-            />
-          </button>
         </div>
-
-        <AnimatePresence>
-          {isMenuOpen && (
-            <>
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.4, ease: SMOOTH_EASE }}
-                onClick={closeMenu}
-                className="fixed inset-0 z-40 bg-secondary/30 backdrop-blur-sm lg:hidden"
-                aria-hidden="true"
-              />
-
-              <motion.aside
-                initial="closed"
-                animate="open"
-                exit="closed"
-                variants={drawerVariants}
-                className="fixed left-0 top-0 z-40 flex h-screen w-full flex-col justify-between bg-primary px-8 py-10 text-secondary shadow-2xl sm:w-[480px] sm:px-12 lg:hidden"
-                aria-label="Navigation Drawer"
-              >
-                <div className="relative z-10 h-10 w-full shrink-0" />
-
-                <nav
-                  aria-label="Drawer Navigation Links"
-                  className="relative z-10 my-auto py-6"
-                >
-                  <motion.ul variants={menuListVariants} className="space-y-6">
-                    {NAV_ITEMS.map((item) => (
-                      <motion.li key={item.href} variants={menuItemVariants}>
-                        <Link
-                          href={item.href}
-                          onClick={closeMenu}
-                          aria-current={
-                            isNavItemActive(item) ? "page" : undefined
-                          }
-                          className="block border-b-2 border-transparent text-3xl font-bold uppercase tracking-wide text-secondary transition-colors duration-300 hover:text-secondary-dark sm:text-4xl"
-                        >
-                          {item.label}
-                        </Link>
-                      </motion.li>
-                    ))}
-                  </motion.ul>
-                </nav>
-
-                <motion.footer
-                  initial={{ opacity: 0, y: 15 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: 10 }}
-                  transition={{ duration: 0.4, delay: 0.1, ease: SMOOTH_EASE }}
-                  className="relative z-10 shrink-0 space-y-6 border-t border-line pt-6"
-                >
-                  <div className="flex flex-col gap-2">
-                    <a
-                      href={WHATSAPP_URL}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={closeMenu}
-                      className="flex h-11 items-center justify-center bg-accent text-sm font-extrabold uppercase italic tracking-wider text-secondary transition-colors hover:bg-accent-dark"
-                    >
-                      Jual Mobil Anda
-                    </a>
-                    <Link
-                      href={authHref}
-                      onClick={closeMenu}
-                      className="flex h-11 items-center justify-center bg-secondary text-sm font-extrabold uppercase italic tracking-wider text-primary transition-colors hover:bg-secondary-dark"
-                    >
-                      {authLabel}
-                    </Link>
-                  </div>
-
-                  <div className="flex items-center justify-between pt-2">
-                    <address className="not-italic">
-                      <ul className="flex items-center gap-4">
-                        {SOCIAL_LINKS.map((soc) => (
-                          <li key={soc.label}>
-                            <a
-                              href={soc.href}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              aria-label={soc.label}
-                              className="block p-1 text-muted transition-colors hover:text-secondary"
-                            >
-                              <FontAwesomeIcon
-                                icon={soc.icon}
-                                className="h-4 w-4"
-                              />
-                            </a>
-                          </li>
-                        ))}
-                      </ul>
-                    </address>
-
-                    <div className="flex items-center gap-3 text-xs font-semibold tracking-wider">
-                      {LANGUAGES.map((lang, index) => (
-                        <span
-                          key={lang.code}
-                          className="flex items-center gap-3"
-                        >
-                          {index > 0 && <span className="text-line">/</span>}
-                          <button
-                            type="button"
-                            onClick={() => setLanguage(lang.code)}
-                            className={`cursor-pointer transition-colors ${
-                              language === lang.code
-                                ? "font-bold text-secondary"
-                                : "text-muted hover:text-secondary"
-                            }`}
-                          >
-                            {lang.code}
-                          </button>
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                </motion.footer>
-              </motion.aside>
-            </>
-          )}
-        </AnimatePresence>
       </header>
 
       <DesktopSearch
@@ -500,11 +292,6 @@ export default function Navbar() {
         onClose={() => setIsDesktopSearchOpen(false)}
         initialQuery={searchQuery}
         onClear={handleClearSearch}
-      />
-
-      <MobileSearch
-        isOpen={isMobileSearchOpen}
-        onClose={() => setIsMobileSearchOpen(false)}
       />
     </>
   );

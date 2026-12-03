@@ -42,9 +42,9 @@ export default async function FeaturedCars() {
       <header className="mb-10 px-4 text-center">
         <h2
           id="featured-cars-heading"
-          className="text-xl font-extrabold uppercase tracking-tight text-secondary sm:text-2xl"
+          className="text-xl font-semibold uppercase tracking-tight text-secondary sm:text-2xl"
         >
-          Wujudkan Mobil Impianmu
+          Cari Mobil Bekas atau Baru?
         </h2>
       </header>
 
@@ -53,9 +53,9 @@ export default async function FeaturedCars() {
       <footer className="mt-10 flex justify-center px-4">
         <Link
           href={INVENTORY_PATH}
-          className="inline-flex h-14 items-center justify-center bg-secondary px-8 text-sm font-extrabold uppercase italic tracking-wider text-primary transition-opacity hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary focus-visible:ring-offset-2 focus-visible:ring-offset-surface sm:text-base"
+          className="inline-flex h-14 items-center justify-center bg-secondary px-8 text-sm font-extrabold uppercase italic tracking-wider text-primary transition-opacity focus:outline-none focus:ring-2 focus:ring-secondary-dark focus:ring-offset-2 focus:ring-offset-primary sm:text-base"
         >
-          Lihat Semua Inventaris
+          Lihat Semua Mobil
         </Link>
       </footer>
     </section>

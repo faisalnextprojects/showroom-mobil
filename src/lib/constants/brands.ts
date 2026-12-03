@@ -1,0 +1,27 @@
+export const BRANDS = [
+  "BMW",
+  "Mercedes-Benz",
+  "Porsche",
+  "Ferrari",
+  "Lamborghini",
+  "Land Rover",
+  "Mini",
+  "Audi",
+  "Maserati",
+  "Aston Martin",
+  "Bentley",
+  "Rolls-Royce",
+  "McLaren",
+  "Jaguar",
+  "Subaru",
+  "Lexus",
+  "Honda",
+  "Toyota",
+  "Hyundai",
+  "Kia",
+  "Mazda",
+  "Nissan",
+  "Mitsubishi",
+] as const;
+
+export type Brand = (typeof BRANDS)[number];

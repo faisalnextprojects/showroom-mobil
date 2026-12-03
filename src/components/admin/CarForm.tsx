@@ -11,6 +11,7 @@ import {
   ConditionType,
   TRANSMISSION_OPTIONS,
   FUEL_OPTIONS,
+  CONDITION_LABELS,
 } from "@/types/cars";
 import { createCar, updateCar } from "@/lib/actions/car";
 import { createClient } from "@/lib/supabase/client";
@@ -502,9 +503,9 @@ export default function CarForm({ initialData }: CarFormProps) {
               defaultValue={initialData?.condition || "New"}
               className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-xs font-bold focus:border-neutral-950 focus:outline-none"
             >
-              <option value="New">New</option>
-              <option value="Used">Used</option>
-              <option value="Exclusive">Exclusive</option>
+              <option value="New">{CONDITION_LABELS.New}</option>
+              <option value="Used">{CONDITION_LABELS.Used}</option>
+              <option value="Exclusive">{CONDITION_LABELS.Exclusive}</option>
             </select>
           </div>
           <div>

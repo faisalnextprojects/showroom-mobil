@@ -2,12 +2,7 @@
 
 import { useCallback, useEffect, useRef } from "react";
 import type { MouseEvent, PointerEvent } from "react";
-import {
-  faChevronLeft,
-  faChevronRight,
-} from "@fortawesome/free-solid-svg-icons";
 import CarCard from "@/components/sections/CarCard";
-import FontAwesomeIcon from "@/components/common/FontAwesomeIcon";
 import type { Car } from "@/types/cars";
 
 interface FeaturedCarsSliderProps {
@@ -48,7 +43,7 @@ const SLIDE_CLASS = [
 ].join(" ");
 
 const NAV_BUTTON_CLASS =
-  "inline-flex h-10 w-10 cursor-pointer items-center justify-center bg-accent text-secondary transition-colors hover:bg-accent-dark focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary focus-visible:ring-offset-2 focus-visible:ring-offset-surface";
+  "inline-flex h-10 w-10 cursor-pointer items-center justify-center bg-accent text-secondary transition-colors hover:bg-secondary-dark hover:text-yellow-400 focus:outline-none focus:ring-2 focus:ring-secondary-dark focus:ring-offset-2 focus:ring-offset-surface";
 
 export default function FeaturedCarsSlider({
   cars,
@@ -250,11 +245,19 @@ export default function FeaturedCarsSlider({
           onClick={() => slideBy(-1)}
           className={NAV_BUTTON_CLASS}
         >
-          <FontAwesomeIcon
-            icon={faChevronLeft}
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={2.75}
+            strokeLinecap="round"
+            strokeLinejoin="round"
             aria-hidden="true"
-            className="h-4 w-4"
-          />
+            className="h-6 w-6"
+          >
+            <path d="m15 18-6-6 6-6" />
+          </svg>
         </button>
 
         <button
@@ -263,11 +266,19 @@ export default function FeaturedCarsSlider({
           onClick={() => slideBy(1)}
           className={NAV_BUTTON_CLASS}
         >
-          <FontAwesomeIcon
-            icon={faChevronRight}
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={2.75}
+            strokeLinecap="round"
+            strokeLinejoin="round"
             aria-hidden="true"
-            className="h-4 w-4"
-          />
+            className="h-6 w-6"
+          >
+            <path d="m9 18 6-6-6-6" />
+          </svg>
         </button>
       </div>
     </section>

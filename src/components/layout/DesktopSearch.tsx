@@ -72,21 +72,18 @@ export default function DesktopSearch({
             type="button"
             onClick={onClose}
             aria-label="Close search"
-            style={{ color: "#f8c933" }}
-            className="absolute right-6 top-6 flex h-16 w-16 cursor-pointer items-center justify-center sm:right-10 sm:top-10"
+            className="absolute right-6 top-6 inline-block cursor-pointer p-2 text-neutral-900 transition-colors duration-300 hover:text-[#f8c933] sm:right-8 sm:top-8"
           >
             <svg
-              aria-hidden="true"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
-              strokeWidth="1.25"
+              strokeWidth={1.25}
               strokeLinecap="round"
-              strokeLinejoin="round"
-              className="h-12 w-12 sm:h-14 sm:w-14"
+              aria-hidden="true"
+              className="h-14 w-14"
             >
-              <line x1="18" y1="6" x2="6" y2="18" />
-              <line x1="6" y1="6" x2="18" y2="18" />
+              <path d="M5 5l14 14M19 5L5 19" />
             </svg>
           </button>
 
@@ -114,21 +111,18 @@ export default function DesktopSearch({
                   type="button"
                   onClick={handleClear}
                   aria-label="Clear search query"
-                  style={{ color: "#f8c933" }}
-                  className="flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded-full bg-secondary"
+                  className="flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded-full bg-secondary text-neutral-900 transition-colors duration-300 hover:text-[#f8c933]"
                 >
                   <svg
-                    aria-hidden="true"
                     viewBox="0 0 24 24"
                     fill="none"
                     stroke="currentColor"
-                    strokeWidth="2"
+                    strokeWidth={1.25}
                     strokeLinecap="round"
-                    strokeLinejoin="round"
+                    aria-hidden="true"
                     className="h-3.5 w-3.5"
                   >
-                    <line x1="18" y1="6" x2="6" y2="18" />
-                    <line x1="6" y1="6" x2="18" y2="18" />
+                    <path d="M5 5l14 14M19 5L5 19" />
                   </svg>
                 </button>
               )}
