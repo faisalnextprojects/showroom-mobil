@@ -92,7 +92,7 @@ function buildReplyUrl(b: Booking) {
   if (b.status === "accepted") {
     text = `Halo ${b.customer_name}, ${type} untuk ${b.car_title} pada ${when} sudah kami konfirmasi. Kami tunggu kedatangannya di showroom.`;
   } else if (b.status === "rejected") {
-    text = `Halo ${b.customer_name}, mohon maaf, permintaan ${type} untuk ${b.car_title} pada ${when} belum dapat kami proses. Silakan hubungi kami untuk menentukan jadwal lain.`;
+    text = `Halo ${b.customer_name}, mohon maaf, permintaan ${type} untuk ${b.car_title} pada ${when} tidak dapat kami proses karena stok unit tersebut sedang habis. Silakan hubungi kami jika Anda ingin melihat unit lain yang tersedia.`;
   } else {
     text = `Halo ${b.customer_name}, kami menerima permintaan ${type} untuk ${b.car_title} pada ${when}. Mohon konfirmasi apakah jadwal tersebut sudah sesuai.`;
   }
