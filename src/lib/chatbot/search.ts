@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/client";
 import { buildInventoryHref, parseFilters } from "@/lib/inventory";
 import type { Car, CarStatus } from "@/types/cars";
+import { MODEL_ALIASES, findCategory } from "./config";
 import { EMPTY_VOCAB, type ChatVocab, type SearchCriteria } from "./parser";
 
 /** Asisten hanya merekomendasikan unit yang benar-benar masih tersedia. */
@@ -63,7 +64,37 @@ export function loadCatalog(): Promise<ChatVocab> {
 
 /* ------------------------------ Pencarian ------------------------------ */
 
-async function searchCars(criteria: SearchCriteria, limit = MAX_CARDS) {
+/**
+ * Satu kata kunci bisa tertulis berbeda di judul unit,
+ * mis. "crv" juga harus menemukan "CR-V" dan "CR V".
+ */
+function keywordVariants(keyword: string) {
+  const variants = new Set([keyword]);
+
+  for (const [phrase, token] of Object.entries(MODEL_ALIASES)) {
+    if (token !== keyword) continue;
+    variants.add(phrase);
+    variants.add(phrase.replace(/ /g, "-"));
+  }
+
+  return [...variants];
+}
+
+const ORDERS: Record<
+  NonNullable<SearchCriteria["sort"]>,
+  { column: string; ascending: boolean }
+> = {
+  price_asc: { column: "price", ascending: true },
+  price_desc: { column: "price", ascending: false },
+  year_desc: { column: "year", ascending: false },
+  km_asc: { column: "mileage", ascending: true },
+};
+
+async function searchCars(
+  criteria: SearchCriteria,
+  limit = MAX_CARDS,
+  offset = 0,
+) {
   const supabase = createClient();
 
   let query = supabase
@@ -74,16 +105,36 @@ async function searchCars(criteria: SearchCriteria, limit = MAX_CARDS) {
   if (criteria.brand) query = query.ilike("brand", criteria.brand);
 
   for (const keyword of criteria.keywords) {
-    query = query.or(
-      `title.ilike.%${keyword}%,model.ilike.%${keyword}%,variant.ilike.%${keyword}%`,
-    );
+    const conditions = keywordVariants(keyword).flatMap((variant) => [
+      `title.ilike.%${variant}%`,
+      `model.ilike.%${variant}%`,
+      `variant.ilike.%${variant}%`,
+    ]);
+    query = query.or(conditions.join(","));
+  }
+
+  const category = findCategory(criteria.category);
+  if (category) {
+    const conditions = [
+      ...category.models.flatMap((model) => [
+        `title.ilike.%${model}%`,
+        `model.ilike.%${model}%`,
+      ]),
+      ...(category.brands ?? []).map((brand) => `brand.ilike.${brand}`),
+    ];
+    if (conditions.length > 0) query = query.or(conditions.join(","));
   }
 
   if (criteria.year) {
-    query =
-      criteria.yearMode === "min"
-        ? query.gte("year", criteria.year)
-        : query.eq("year", criteria.year);
+    if (criteria.yearMode === "min") {
+      query = query.gte("year", criteria.year);
+    } else if (criteria.yearMode === "max") {
+      query = query.lte("year", criteria.year);
+    } else if (criteria.yearMode === "range" && criteria.yearMax) {
+      query = query.gte("year", criteria.year).lte("year", criteria.yearMax);
+    } else {
+      query = query.eq("year", criteria.year);
+    }
   }
 
   if (criteria.condition) query = query.eq("condition", criteria.condition);
@@ -101,17 +152,15 @@ async function searchCars(criteria: SearchCriteria, limit = MAX_CARDS) {
   if (criteria.maxPrice) query = query.lte("price", criteria.maxPrice);
   if (criteria.maxKm) query = query.lte("mileage", criteria.maxKm);
 
-  const order =
-    criteria.sort === "price_asc"
-      ? { column: "price", ascending: true }
-      : criteria.sort === "price_desc"
-        ? { column: "price", ascending: false }
-        : { column: "created_at", ascending: false };
+  const order = (criteria.sort && ORDERS[criteria.sort]) || {
+    column: "created_at",
+    ascending: false,
+  };
 
   const { data, count, error } = await query
     .order(order.column, { ascending: order.ascending })
     .order("id", { ascending: true })
-    .range(0, limit - 1);
+    .range(offset, offset + limit - 1);
 
   if (error) {
     console.error("Chat search failed:", error.message);
@@ -132,38 +181,65 @@ export interface FindResult {
   relaxed: boolean;
 }
 
+/** Urutan kriteria yang dicoba: permintaan asli, lalu dilonggarkan sedikit demi sedikit. */
+function buildAttempts(criteria: SearchCriteria): SearchCriteria[] {
+  const attempts: SearchCriteria[] = [criteria];
+
+  const hasSubject =
+    Boolean(criteria.brand) ||
+    criteria.keywords.length > 0 ||
+    Boolean(criteria.category);
+  const hasRange = Boolean(
+    criteria.minPrice || criteria.maxPrice || criteria.maxKm,
+  );
+
+  const withoutYear: SearchCriteria = {
+    ...criteria,
+    year: undefined,
+    yearMax: undefined,
+    yearMode: undefined,
+  };
+
+  // Budget terlalu rendah: tampilkan yang paling murah supaya tetap ada saran.
+  const withoutRange: SearchCriteria = {
+    ...withoutYear,
+    minPrice: undefined,
+    maxPrice: undefined,
+    maxKm: undefined,
+    sort: criteria.sort ?? (criteria.maxPrice ? "price_asc" : undefined),
+  };
+
+  const withoutAttributes: SearchCriteria = {
+    ...withoutRange,
+    condition: undefined,
+    transmission: undefined,
+    fuel: undefined,
+  };
+
+  if (hasSubject && criteria.year) attempts.push(withoutYear);
+  if (criteria.year || hasRange) attempts.push(withoutRange);
+
+  if (
+    hasSubject &&
+    (criteria.condition || criteria.transmission || criteria.fuel)
+  ) {
+    attempts.push(withoutAttributes);
+  }
+
+  return attempts;
+}
+
 /**
- * Cari sesuai permintaan. Kalau kosong dan ada merek/model, longgarkan
- * tahun, lalu tahun + budget + kilometer, supaya user tetap dapat saran.
+ * Cari sesuai permintaan. Kalau kosong, longgarkan tahun, lalu
+ * tahun + budget + kilometer, lalu kondisi/transmisi, supaya user tetap
+ * dapat saran. `offset` dipakai untuk menampilkan halaman berikutnya
+ * dari kriteria yang sudah pasti (tanpa pelonggaran lagi).
  */
 export async function findCars(
   criteria: SearchCriteria,
+  offset = 0,
 ): Promise<FindResult | null> {
-  const attempts: SearchCriteria[] = [criteria];
-
-  const canRelax = Boolean(criteria.brand) || criteria.keywords.length > 0;
-
-  if (canRelax) {
-    if (criteria.year) {
-      attempts.push({ ...criteria, year: undefined, yearMode: undefined });
-    }
-
-    if (
-      criteria.year ||
-      criteria.minPrice ||
-      criteria.maxPrice ||
-      criteria.maxKm
-    ) {
-      attempts.push({
-        ...criteria,
-        year: undefined,
-        yearMode: undefined,
-        minPrice: undefined,
-        maxPrice: undefined,
-        maxKm: undefined,
-      });
-    }
-  }
+  const attempts = offset > 0 ? [criteria] : buildAttempts(criteria);
 
   const seen = new Set<string>();
   const unique = attempts.filter((attempt) => {
@@ -174,7 +250,7 @@ export async function findCars(
   });
 
   for (let index = 0; index < unique.length; index += 1) {
-    const result = await searchCars(unique[index]);
+    const result = await searchCars(unique[index], MAX_CARDS, offset);
     if (!result) return null;
 
     if (result.total > 0) {
@@ -187,6 +263,11 @@ export async function findCars(
 
 /** Link ke halaman inventaris dengan filter yang sesuai. */
 export function buildInventoryLink(criteria: SearchCriteria) {
+  const sort =
+    criteria.sort === "price_asc" || criteria.sort === "price_desc"
+      ? criteria.sort
+      : undefined;
+
   const filters = parseFilters({
     brand: criteria.brand,
     search: criteria.keywords[0],
@@ -199,7 +280,7 @@ export function buildInventoryLink(criteria: SearchCriteria) {
           : undefined,
     max_price: criteria.maxPrice ? String(criteria.maxPrice) : undefined,
     max_km: criteria.maxKm ? String(criteria.maxKm) : undefined,
-    sort: criteria.sort,
+    sort,
   });
 
   return buildInventoryHref(filters);

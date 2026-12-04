@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import ChatWidget from "@/components/chat/ChatWidget";
@@ -10,13 +11,17 @@ export default function PublicLayout({
   return (
     <div className="flex min-h-screen flex-col bg-white">
       {/* Header Navigation */}
-      <Navbar />
+      <Suspense fallback={null}>
+        <Navbar />
+      </Suspense>
 
       {/* Konten Halaman */}
       <div className="flex-1">{children}</div>
 
       {/* Footer */}
-      <Footer />
+      <Suspense fallback={null}>
+        <Footer />
+      </Suspense>
 
       {/* Chat asisten melayang */}
       <ChatWidget />

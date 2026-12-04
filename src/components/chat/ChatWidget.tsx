@@ -12,6 +12,7 @@ import {
   faLocationDot,
   faPaperPlane,
   faPhone,
+  faRotateRight,
   faXmark,
 } from "@fortawesome/free-solid-svg-icons";
 
@@ -23,11 +24,15 @@ import {
   buildWhatsAppUrl,
 } from "@/lib/chatbot/config";
 import {
+  analyzeMessage,
+  describeYear,
+  detectDetailTopics,
   detectIntent,
   mergeCriteria,
-  parseCriteria,
+  pickIndex,
   summarizeCriteria,
   type ChatVocab,
+  type DetailTopic,
   type SearchCriteria,
 } from "@/lib/chatbot/parser";
 import {
@@ -51,10 +56,34 @@ interface ChatMessage {
   actions?: ChatAction[];
 }
 
+/** Pencarian terakhir, dipakai untuk "tampilkan lagi". */
+interface LastSearch {
+  used: SearchCriteria;
+  offset: number;
+  total: number;
+}
+
+/** Yang disimpan di browser supaya percakapan tidak hilang saat chat ditutup/halaman berpindah. */
+interface StoredChat {
+  version: 1;
+  savedAt: number;
+  messages: ChatMessage[];
+  lastCriteria: SearchCriteria | null;
+  lastSearch: LastSearch | null;
+  lastCars: Car[];
+  focusCar: Car | null;
+}
+
 /* ------------------------------ Konstanta ------------------------------ */
 
 const MAX_INPUT_LENGTH = 200;
 const REPLY_DELAY_MS = 700;
+
+const STORAGE_KEY = "chatbot:showroom:v1";
+const STORAGE_TTL_MS = 24 * 60 * 60 * 1000; // percakapan disimpan 24 jam
+const MAX_STORED_MESSAGES = 40;
+
+const ORDINAL_WORDS = ["pertama", "kedua", "ketiga", "keempat"];
 
 const ICON_STYLE = { width: "1rem", height: "1rem" } as const;
 
@@ -73,6 +102,106 @@ const GREETING_MESSAGE: ChatMessage = {
 
 const delay = (ms: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/* ------------------------------ Penyimpanan percakapan ------------------------------ */
+
+const CAR_FIELDS = [
+  "id",
+  "slug",
+  "title",
+  "brand",
+  "model",
+  "year",
+  "condition",
+  "mileage",
+  "transmission",
+  "price",
+  "discount_price",
+  "image_url",
+] as const;
+
+/** Simpan hanya data yang dipakai kartu mobil, supaya penyimpanan tetap kecil. */
+function slimCar(car: Car): Car {
+  const source = car as unknown as Record<string, unknown>;
+  const slim: Record<string, unknown> = {};
+
+  for (const key of CAR_FIELDS) {
+    if (source[key] !== undefined) slim[key] = source[key];
+  }
+  if (Array.isArray(car.images)) slim.images = car.images.slice(0, 1);
+
+  return slim as unknown as Car;
+}
+
+function loadChat(): StoredChat | null {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+
+    const data = JSON.parse(raw) as Partial<StoredChat>;
+
+    if (
+      data.version !== 1 ||
+      typeof data.savedAt !== "number" ||
+      Date.now() - data.savedAt > STORAGE_TTL_MS ||
+      !Array.isArray(data.messages) ||
+      data.messages.length === 0 ||
+      !data.messages.every(
+        (message) =>
+          message &&
+          typeof message.id === "number" &&
+          typeof message.text === "string" &&
+          (message.role === "user" || message.role === "bot"),
+      )
+    ) {
+      window.localStorage.removeItem(STORAGE_KEY);
+      return null;
+    }
+
+    return {
+      version: 1,
+      savedAt: data.savedAt,
+      messages: data.messages,
+      lastCriteria: data.lastCriteria ?? null,
+      lastSearch: data.lastSearch ?? null,
+      lastCars: Array.isArray(data.lastCars) ? data.lastCars : [],
+      focusCar: data.focusCar ?? null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function saveChat(state: Omit<StoredChat, "version" | "savedAt">) {
+  try {
+    const payload: StoredChat = {
+      version: 1,
+      savedAt: Date.now(),
+      ...state,
+      messages: state.messages
+        .slice(-MAX_STORED_MESSAGES)
+        .map((message) =>
+          message.cars
+            ? { ...message, cars: message.cars.map(slimCar) }
+            : message,
+        ),
+      lastCars: state.lastCars.map(slimCar),
+      focusCar: state.focusCar ? slimCar(state.focusCar) : null,
+    };
+
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+  } catch {
+    // Penyimpanan penuh atau diblokir: percakapan tetap jalan tanpa disimpan.
+  }
+}
+
+function clearStoredChat() {
+  try {
+    window.localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // abaikan
+  }
+}
 
 /* ------------------------------ Helper tampilan ------------------------------ */
 
@@ -100,6 +229,127 @@ function formatMileage(mileage: Car["mileage"]) {
     return `${mileage.toLocaleString("id-ID")} km`;
   return mileage || null;
 }
+
+const carTitle = (car: Car) => car.title || `${car.brand} ${car.model}`.trim();
+
+const truncate = (text: string, max: number) =>
+  text.length > max ? `${text.slice(0, max - 1)}…` : text;
+
+const whatsappAction = (
+  text: string,
+  label = "Tanya via WhatsApp",
+): ChatAction => ({
+  type: "link",
+  label,
+  href: buildWhatsAppUrl(text),
+  external: true,
+});
+
+const carInquiry = (car: Car, extra = "Apakah masih tersedia?") =>
+  `Halo, saya tertarik dengan ${carTitle(car)} (${car.year}) di ${SHOWROOM.name}. ${extra}`;
+
+/** Jawaban singkat tentang satu unit, dari data yang memang ada. */
+function buildDetailText(car: Car, topics: DetailTopic[]) {
+  const price = car.price || 0;
+  const finalPrice = getFinalPrice(price, car.discount_price || 0);
+  const hasDiscount = finalPrice < price;
+
+  const asked: DetailTopic[] =
+    topics.length > 0
+      ? topics
+      : ["price", "mileage", "transmission", "year", "condition"];
+
+  const lines: string[] = [];
+  let needsTeam = false;
+
+  for (const topic of asked) {
+    switch (topic) {
+      case "price":
+        lines.push(
+          price > 0
+            ? `• Harga: ${formatIdr(finalPrice)}${hasDiscount ? ` (harga normal ${formatIdr(price)})` : ""}`
+            : "• Harga: silakan hubungi tim kami",
+        );
+        break;
+
+      case "mileage": {
+        const mileage = formatMileage(car.mileage);
+        if (mileage) lines.push(`• Kilometer: ${mileage}`);
+        else {
+          lines.push("• Kilometer: belum tercatat di data saya");
+          needsTeam = true;
+        }
+        break;
+      }
+
+      case "transmission": {
+        const transmission = formatTransmission(car.transmission);
+        const label =
+          transmission === "AT"
+            ? "Matic (AT)"
+            : transmission === "MT"
+              ? "Manual (MT)"
+              : transmission;
+        if (label) lines.push(`• Transmisi: ${label}`);
+        else {
+          lines.push("• Transmisi: belum tercatat di data saya");
+          needsTeam = true;
+        }
+        break;
+      }
+
+      case "year":
+        lines.push(`• Tahun: ${car.year}`);
+        break;
+
+      case "condition":
+        lines.push(`• Kondisi: ${CONDITION_LABELS[car.condition]}`);
+        break;
+
+      default:
+        needsTeam = true;
+    }
+  }
+
+  if (needsTeam) {
+    lines.push(
+      "Untuk info lainnya (warna, surat-surat, riwayat servis, dan sebagainya), tim kami bisa menjawabnya lewat WhatsApp.",
+    );
+  }
+
+  return [`Untuk ${carTitle(car)}:`, ...lines].join("\n");
+}
+
+/** Kriteria yang dilonggarkan, supaya pengguna tahu kenapa hasilnya sedikit berbeda. */
+function describeDropped(wanted: SearchCriteria, used: SearchCriteria) {
+  const dropped: string[] = [];
+
+  if (wanted.year && !used.year) dropped.push(`tahun ${describeYear(wanted)}`);
+  if (
+    (wanted.minPrice || wanted.maxPrice) &&
+    !used.minPrice &&
+    !used.maxPrice
+  ) {
+    dropped.push("budget");
+  }
+  if (wanted.maxKm && !used.maxKm) dropped.push("jarak tempuh");
+  if (wanted.condition && !used.condition) {
+    dropped.push(`kondisi ${CONDITION_LABELS[wanted.condition].toLowerCase()}`);
+  }
+  if (wanted.transmission && !used.transmission) {
+    dropped.push(
+      `transmisi ${wanted.transmission === "automatic" ? "matic" : "manual"}`,
+    );
+  }
+  if (wanted.fuel && !used.fuel) dropped.push("jenis bahan bakar");
+
+  return dropped;
+}
+
+const joinList = (items: string[]) =>
+  items.length > 1
+    ? `${items.slice(0, -1).join(", ")} dan ${items[items.length - 1]}`
+    : (items[0] ?? "");
 
 const CHIP_CLASS =
   "inline-flex cursor-pointer items-center border border-secondary bg-primary px-3 py-1.5 text-left text-[11px] font-bold uppercase tracking-wide text-secondary transition-colors hover:bg-secondary hover:text-primary";
@@ -143,7 +393,7 @@ function ChatCarCard({
     .filter(Boolean)
     .join(" · ");
 
-  const title = car.title || `${car.brand} ${car.model}`.trim();
+  const title = carTitle(car);
 
   const handleClick = () => {
     if (car.id) incrementCarViews(car.id).catch(() => {});
@@ -273,11 +523,18 @@ export default function ChatWidget() {
   const [messages, setMessages] = useState<ChatMessage[]>([GREETING_MESSAGE]);
   const [input, setInput] = useState("");
   const [isTyping, setIsTyping] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
 
   const idRef = useRef(0);
   const busyRef = useRef(false);
   const vocabRef = useRef<ChatVocab | null>(null);
+
+  // Konteks percakapan: apa yang terakhir dicari, ditampilkan, dan dibahas.
   const lastCriteriaRef = useRef<SearchCriteria | null>(null);
+  const lastSearchRef = useRef<LastSearch | null>(null);
+  const lastCarsRef = useRef<Car[]>([]);
+  const focusCarRef = useRef<Car | null>(null);
+
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -297,6 +554,67 @@ export default function ChatWidget() {
     if (!vocabRef.current) vocabRef.current = await loadCatalog();
     return vocabRef.current;
   };
+
+  const resetChat = (note?: string) => {
+    idRef.current = 0;
+    lastCriteriaRef.current = null;
+    lastSearchRef.current = null;
+    lastCarsRef.current = [];
+    focusCarRef.current = null;
+
+    clearStoredChat();
+    setInput("");
+    setMessages([
+      note
+        ? { ...GREETING_MESSAGE, text: `${note} ${GREETING_MESSAGE.text}` }
+        : GREETING_MESSAGE,
+    ]);
+  };
+
+  // Pulihkan percakapan yang tersimpan (tetap ada walau chat ditutup atau halaman berpindah).
+  // Dipanggil dari event handler saat chat pertama kali dibuka, bukan dari effect.
+  const restoreChat = () => {
+    if (hydrated) return;
+
+    const stored = loadChat();
+
+    if (stored) {
+      idRef.current = stored.messages.reduce(
+        (max, message) => Math.max(max, message.id),
+        0,
+      );
+      lastCriteriaRef.current = stored.lastCriteria;
+      lastSearchRef.current = stored.lastSearch;
+      lastCarsRef.current = stored.lastCars;
+      focusCarRef.current = stored.focusCar;
+      setMessages(stored.messages);
+    }
+
+    setHydrated(true);
+  };
+
+  const toggleOpen = () => {
+    restoreChat();
+    setIsOpen((prev) => !prev);
+  };
+
+  // Simpan setiap ada pesan baru (setelah pemulihan selesai, supaya tidak menimpa data lama).
+  useEffect(() => {
+    if (!hydrated) return;
+
+    if (messages.length <= 1) {
+      clearStoredChat();
+      return;
+    }
+
+    saveChat({
+      messages,
+      lastCriteria: lastCriteriaRef.current,
+      lastSearch: lastSearchRef.current,
+      lastCars: lastCarsRef.current,
+      focusCar: focusCarRef.current,
+    });
+  }, [messages, hydrated]);
 
   // Muat daftar merek/model saat panel pertama dibuka.
   useEffect(() => {
@@ -327,6 +645,18 @@ export default function ChatWidget() {
     return () => clearTimeout(timer);
   }, [isOpen]);
 
+  // Saat dibuka kembali, langsung tampilkan pesan terbaru tanpa animasi.
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const frame = requestAnimationFrame(() => {
+      const list = listRef.current;
+      if (list) list.scrollTop = list.scrollHeight;
+    });
+
+    return () => cancelAnimationFrame(frame);
+  }, [isOpen]);
+
   // Gulir otomatis ke pesan terbaru.
   useEffect(() => {
     const list = listRef.current;
@@ -337,27 +667,31 @@ export default function ChatWidget() {
   /* ------------------------------ Balasan ------------------------------ */
 
   const respondSearch = async (content: string, vocab: ChatVocab) => {
-    const parsed = parseCriteria(content, vocab);
-    const criteria = mergeCriteria(parsed, lastCriteriaRef.current, content);
+    const analysis = analyzeMessage(content, vocab);
+    const criteria = mergeCriteria(
+      analysis.criteria,
+      lastCriteriaRef.current,
+      content,
+      vocab,
+    );
     const label = summarizeCriteria(criteria);
+
+    // Ada typo yang diperbaiki: beri tahu supaya pengguna bisa mengoreksi kalau salah tebak.
+    const fixNote =
+      analysis.fixes.length > 0
+        ? `Saya kira maksud Anda ${joinList(analysis.fixes)}. `
+        : "";
 
     addBot({
       text: label
-        ? `Baik, tunggu sebentar ya, saya carikan ${label}...`
-        : "Baik, tunggu sebentar ya, saya cek unit yang tersedia...",
+        ? `${fixNote}Baik, tunggu sebentar ya, saya carikan ${label}...`
+        : `${fixNote}Baik, tunggu sebentar ya, saya cek unit yang tersedia...`,
     });
 
     const [result] = await Promise.all([
       findCars(criteria),
       delay(REPLY_DELAY_MS),
     ]);
-
-    const whatsappAction = (text: string): ChatAction => ({
-      type: "link",
-      label: "Tanya via WhatsApp",
-      href: buildWhatsAppUrl(text),
-      external: true,
-    });
 
     if (!result) {
       addBot({
@@ -373,6 +707,10 @@ export default function ChatWidget() {
     const inquiry = `Halo, saya tertarik dengan ${usedLabel || "unit yang tersedia"} di ${SHOWROOM.name}. Apakah masih tersedia?`;
 
     if (result.total === 0) {
+      lastCarsRef.current = [];
+      lastSearchRef.current = null;
+      focusCarRef.current = null;
+
       addBot({
         text: `Maaf, saya belum menemukan unit ${label || "yang sesuai"} yang tersedia saat ini. Coba ubah kriterianya (misalnya tahun atau budget), atau tanyakan langsung ke tim kami, mungkin ada unit yang bisa dicarikan.`,
         actions: [
@@ -389,27 +727,21 @@ export default function ChatWidget() {
       return;
     }
 
+    lastCarsRef.current = result.cars;
+    lastSearchRef.current = {
+      used: result.used,
+      offset: result.cars.length,
+      total: result.total,
+    };
+    // Hanya satu unit: pertanyaan berikutnya ("harganya berapa?") pasti tentang unit itu.
+    focusCarRef.current = result.cars.length === 1 ? result.cars[0] : null;
+
     let text: string;
 
     if (result.relaxed) {
-      const dropped: string[] = [];
-      if (criteria.year && !result.used.year) {
-        dropped.push(
-          criteria.yearMode === "min"
-            ? `tahun ${criteria.year} ke atas`
-            : `tahun ${criteria.year}`,
-        );
-      }
-      if (
-        (criteria.maxPrice || criteria.minPrice) &&
-        !result.used.maxPrice &&
-        !result.used.minPrice
-      ) {
-        dropped.push("budget");
-      }
-      if (criteria.maxKm && !result.used.maxKm) dropped.push("jarak tempuh");
+      const dropped = describeDropped(criteria, result.used);
 
-      text = `Unit ${label} dengan ${dropped.join(" dan ") || "kriteria"} tersebut belum tersedia. Tapi ada ${result.total} unit ${usedLabel} yang mungkin cocok:`;
+      text = `Unit ${label} dengan ${joinList(dropped) || "kriteria"} tersebut belum tersedia. Tapi ada ${result.total} unit ${usedLabel} yang mungkin cocok:`;
     } else {
       const intro = label
         ? `Ketemu ${result.total} unit ${label}.`
@@ -425,6 +757,11 @@ export default function ChatWidget() {
     const actions: ChatAction[] = [];
     if (result.total > result.cars.length) {
       actions.push({
+        type: "prompt",
+        label: "Tampilkan lagi",
+        prompt: "Tampilkan lagi",
+      });
+      actions.push({
         type: "link",
         label: "Lihat semua hasil",
         href: buildInventoryLink(result.used),
@@ -435,16 +772,95 @@ export default function ChatWidget() {
     addBot({ text, cars: result.cars, actions });
   };
 
+  /** "Tampilkan lagi" / "ada yang lain?": halaman berikutnya dari pencarian terakhir. */
+  const respondMore = async (content: string, vocab: ChatVocab) => {
+    const last = lastSearchRef.current;
+
+    if (!last) {
+      await respondSearch(content, vocab);
+      return;
+    }
+
+    if (last.offset >= last.total) {
+      addBot({
+        text: "Itu semua unit yang sesuai dengan kriteria tadi. Coba ubah kriterianya (misalnya budget atau tahun), atau tanyakan ke tim kami kalau ada unit yang ingin dicarikan.",
+        actions: [
+          {
+            type: "link",
+            label: "Lihat semua inventaris",
+            href: buildInventoryLink({ keywords: [] }),
+          },
+          whatsappAction("Halo, saya ingin menanyakan stok mobil."),
+        ],
+      });
+      return;
+    }
+
+    addBot({ text: "Baik, saya carikan unit lainnya..." });
+
+    const [result] = await Promise.all([
+      findCars(last.used, last.offset),
+      delay(REPLY_DELAY_MS),
+    ]);
+
+    if (!result || result.cars.length === 0) {
+      addBot({
+        text: "Maaf, sepertinya sedang ada kendala saat mengambil data unit. Coba lagi sebentar lagi, atau hubungi tim kami langsung.",
+        actions: [whatsappAction("Halo, saya ingin menanyakan stok mobil.")],
+      });
+      return;
+    }
+
+    const nextOffset = last.offset + result.cars.length;
+    const remaining = Math.max(0, result.total - nextOffset);
+
+    lastCarsRef.current = result.cars;
+    lastSearchRef.current = {
+      used: last.used,
+      offset: nextOffset,
+      total: result.total,
+    };
+    focusCarRef.current = result.cars.length === 1 ? result.cars[0] : null;
+
+    const actions: ChatAction[] = [];
+    if (remaining > 0) {
+      actions.push({
+        type: "prompt",
+        label: "Tampilkan lagi",
+        prompt: "Tampilkan lagi",
+      });
+    }
+    actions.push({
+      type: "link",
+      label: "Lihat semua hasil",
+      href: buildInventoryLink(last.used),
+    });
+
+    addBot({
+      text:
+        remaining > 0
+          ? `Ini ${result.cars.length} unit lainnya, masih ada ${remaining} unit lagi.`
+          : `Ini ${result.cars.length} unit terakhir yang sesuai.`,
+      cars: result.cars,
+      actions,
+    });
+  };
+
   const respond = async (content: string) => {
     const vocab = await ensureVocab();
-    const intent = detectIntent(
-      content,
-      vocab,
-      lastCriteriaRef.current !== null,
-    );
+    const intent = detectIntent(content, vocab, {
+      hasCriteria: lastCriteriaRef.current !== null,
+      shownCount: lastCarsRef.current.length,
+      hasFocus: focusCarRef.current !== null,
+    });
 
     if (intent === "search") {
       await respondSearch(content, vocab);
+      return;
+    }
+
+    if (intent === "more") {
+      await respondMore(content, vocab);
       return;
     }
 
@@ -470,11 +886,22 @@ export default function ChatWidget() {
         });
         break;
 
-      case "help":
+      case "ack":
         addBot({
-          text: 'Saya bisa membantu:\n• Mencari mobil (merek, model, tahun, kondisi, transmisi, budget)\n• Memberi kontak, alamat, dan jam operasional showroom\n• Info jual mobil dan kredit\n\nContoh: "carikan Toyota Avanza 2025" atau "mobil bekas matic di bawah 300 juta".',
+          text: "Siap! Kalau mau cari mobil lain, tinggal ketik merek, budget, atau tahunnya ya.",
           actions: quickActions,
         });
+        break;
+
+      case "help":
+        addBot({
+          text: 'Saya bisa membantu:\n• Mencari mobil (merek, model, tahun, kondisi, transmisi, budget, jenis seperti MPV/SUV)\n• Melanjutkan pencarian, mis. "yang matic", "yang lebih murah", "kalau Honda?"\n• Menjawab soal unit yang ditampilkan, mis. "yang kedua" atau "kilometernya berapa?"\n• Memberi kontak, alamat, dan jam operasional showroom\n• Info jual mobil, kredit, dan nego\n\nContoh: "carikan Toyota Avanza 2025" atau "mobil bekas matic di bawah 300 juta". Salah ketik sedikit tidak masalah.',
+          actions: quickActions,
+        });
+        break;
+
+      case "clear":
+        resetChat("Percakapan sudah dihapus.");
         break;
 
       case "contact":
@@ -517,21 +944,126 @@ export default function ChatWidget() {
         });
         break;
 
-      case "financing":
+      case "financing": {
+        const car = focusCarRef.current;
+
         addBot({
-          text: "Untuk simulasi kredit, DP, dan cicilan, tim kami yang akan membantu langsung lewat WhatsApp supaya hitungannya sesuai unit yang Anda pilih.",
+          text: car
+            ? `Untuk simulasi kredit, DP, dan cicilan ${carTitle(car)}, tim kami yang akan membantu langsung lewat WhatsApp supaya hitungannya pas.`
+            : "Untuk simulasi kredit, DP, dan cicilan, tim kami yang akan membantu langsung lewat WhatsApp supaya hitungannya sesuai unit yang Anda pilih.",
           actions: [
-            {
-              type: "link",
-              label: "Tanya kredit via WhatsApp",
-              href: buildWhatsAppUrl(
-                "Halo, saya ingin menanyakan simulasi kredit mobil.",
-              ),
-              external: true,
-            },
+            whatsappAction(
+              car
+                ? carInquiry(
+                    car,
+                    "Saya ingin menanyakan simulasi kredit unit ini.",
+                  )
+                : "Halo, saya ingin menanyakan simulasi kredit mobil.",
+              "Tanya kredit via WhatsApp",
+            ),
           ],
         });
         break;
+      }
+
+      case "negotiate": {
+        const car = focusCarRef.current;
+        const criteria = lastCriteriaRef.current;
+        const subject = car
+          ? carTitle(car)
+          : criteria
+            ? summarizeCriteria(criteria)
+            : "";
+
+        addBot({
+          text: subject
+            ? `Untuk nego harga, test drive, atau survey ${subject}, tim kami siap membantu lewat WhatsApp ya.`
+            : "Untuk nego harga, test drive, atau survey langsung ke showroom, tim kami siap membantu lewat WhatsApp ya.",
+          contact: true,
+          actions: [
+            whatsappAction(
+              car
+                ? carInquiry(
+                    car,
+                    "Saya ingin nego harga / test drive unit ini.",
+                  )
+                : `Halo, saya ingin nego harga / test drive${subject ? ` ${subject}` : ""} di ${SHOWROOM.name}.`,
+              "Nego via WhatsApp",
+            ),
+          ],
+        });
+        break;
+      }
+
+      case "pick": {
+        const shown = lastCarsRef.current;
+        const index = pickIndex(content, vocab, shown.length);
+        const car = typeof index === "number" ? shown[index] : undefined;
+
+        if (!car) {
+          addBot({
+            text:
+              shown.length > 0
+                ? "Unit yang mana ya? Pilih salah satu dari daftar tadi:"
+                : "Unit yang mana ya? Sebutkan merek atau modelnya, nanti saya carikan.",
+            actions: shown.slice(0, ORDINAL_WORDS.length).map((item, i) => ({
+              type: "prompt" as const,
+              label: `${i + 1}. ${truncate(carTitle(item), 26)}`,
+              prompt: `yang ${ORDINAL_WORDS[i]}`,
+            })),
+          });
+          break;
+        }
+
+        focusCarRef.current = car;
+
+        addBot({
+          text: `Baik, ini ${carTitle(car)}. Mau tanya soal apa? Harga, kilometer, nego, atau survey langsung.`,
+          cars: [car],
+          actions: [
+            {
+              type: "prompt",
+              label: "Harganya berapa?",
+              prompt: "Harganya berapa?",
+            },
+            {
+              type: "prompt",
+              label: "Kilometernya berapa?",
+              prompt: "Kilometernya berapa?",
+            },
+            { type: "prompt", label: "Bisa nego?", prompt: "Bisa nego?" },
+            whatsappAction(carInquiry(car)),
+          ],
+        });
+        break;
+      }
+
+      case "detail": {
+        const car = focusCarRef.current;
+
+        if (!car) {
+          addBot({
+            text: "Unit yang mana ya? Sebutkan merek atau modelnya, nanti saya carikan.",
+            actions: quickActions,
+          });
+          break;
+        }
+
+        const topics = detectDetailTopics(analyzeMessage(content, vocab).text);
+
+        addBot({
+          text: buildDetailText(car, topics),
+          actions: [
+            {
+              type: "link",
+              label: "Lihat detail unit",
+              href: `/cars/${car.slug || car.id}`,
+            },
+            whatsappAction(carInquiry(car, `Saya ingin bertanya: ${content}`)),
+          ],
+        });
+        break;
+      }
 
       default:
         addBot({
@@ -569,6 +1101,8 @@ export default function ChatWidget() {
   };
 
   /* ------------------------------ Render ------------------------------ */
+
+  const lastMessageId = messages[messages.length - 1]?.id;
 
   const renderAction = (action: ChatAction, index: number) => {
     if (action.type === "prompt") {
@@ -627,21 +1161,34 @@ export default function ChatWidget() {
             <header className="flex items-center justify-between gap-3 border-b-4 border-accent bg-secondary px-4 py-3 text-primary">
               <div className="min-w-0">
                 <h2 className="truncate text-sm font-extrabold uppercase italic tracking-[0.15em] text-accent">
-                  Asisten ai
+                  Asisten Mobil
                 </h2>
                 <p className="truncate text-[11px] text-primary/80">
                   Cari mobil, harga, dan kontak showroom
                 </p>
               </div>
 
-              <button
-                type="button"
-                onClick={closePanel}
-                aria-label="Tutup chat"
-                className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center text-primary transition-colors hover:text-accent"
-              >
-                <FontAwesomeIcon icon={faXmark} style={ICON_STYLE} />
-              </button>
+              <div className="flex shrink-0 items-center">
+                <button
+                  type="button"
+                  onClick={() => resetChat()}
+                  disabled={isTyping || messages.length <= 1}
+                  aria-label="Mulai percakapan baru"
+                  title="Mulai percakapan baru"
+                  className="flex h-8 w-8 cursor-pointer items-center justify-center text-primary transition-colors hover:text-accent disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:text-primary"
+                >
+                  <FontAwesomeIcon icon={faRotateRight} style={ICON_STYLE} />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={closePanel}
+                  aria-label="Tutup chat"
+                  className="flex h-8 w-8 cursor-pointer items-center justify-center text-primary transition-colors hover:text-accent"
+                >
+                  <FontAwesomeIcon icon={faXmark} style={ICON_STYLE} />
+                </button>
+              </div>
             </header>
 
             <div
@@ -650,14 +1197,24 @@ export default function ChatWidget() {
               aria-live="polite"
               className="custom-scrollbar flex-1 space-y-3 overflow-y-auto p-3"
             >
-              {messages.map((message) =>
-                message.role === "user" ? (
-                  <div key={message.id} className="flex justify-end">
-                    <p className="max-w-[85%] whitespace-pre-line break-words bg-secondary px-3 py-2 text-[13px] leading-relaxed text-primary">
-                      {message.text}
-                    </p>
-                  </div>
-                ) : (
+              {messages.map((message) => {
+                if (message.role === "user") {
+                  return (
+                    <div key={message.id} className="flex justify-end">
+                      <p className="max-w-[85%] whitespace-pre-line break-words bg-secondary px-3 py-2 text-[13px] leading-relaxed text-primary">
+                        {message.text}
+                      </p>
+                    </div>
+                  );
+                }
+
+                // Tombol saran hanya aktif di pesan terakhir; tautan tetap ada di pesan lama.
+                const actions = message.actions?.filter(
+                  (action) =>
+                    action.type !== "prompt" || message.id === lastMessageId,
+                );
+
+                return (
                   <div
                     key={message.id}
                     className="flex flex-col items-start gap-2"
@@ -680,14 +1237,14 @@ export default function ChatWidget() {
 
                     {message.contact && <ContactCard />}
 
-                    {message.actions && message.actions.length > 0 && (
+                    {actions && actions.length > 0 && (
                       <div className="flex flex-wrap gap-1.5">
-                        {message.actions.map(renderAction)}
+                        {actions.map(renderAction)}
                       </div>
                     )}
                   </div>
-                ),
-              )}
+                );
+              })}
 
               {isTyping && <TypingDots />}
             </div>
@@ -728,7 +1285,7 @@ export default function ChatWidget() {
 
       <button
         type="button"
-        onClick={() => setIsOpen((prev) => !prev)}
+        onClick={toggleOpen}
         aria-expanded={isOpen}
         aria-label={isOpen ? "Tutup chat" : "Buka chat asisten mobil"}
         className="fixed bottom-4 right-4 z-[45] flex h-14 cursor-pointer items-center justify-center gap-2 bg-accent px-4 text-secondary shadow-lg transition-colors hover:bg-accent-dark focus:outline-none focus:ring-2 focus:ring-secondary focus:ring-offset-2 sm:bottom-6 sm:right-6"
@@ -738,7 +1295,7 @@ export default function ChatWidget() {
           style={{ width: "1.25rem", height: "1.25rem" }}
         />
         <span className="hidden text-xs font-extrabold uppercase italic tracking-wider sm:inline">
-          {isOpen ? "Tutup" : "Tanya AI"}
+          {isOpen ? "Tutup" : "Tanya Mobil"}
         </span>
       </button>
     </>
