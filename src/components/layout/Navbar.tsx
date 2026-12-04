@@ -1,15 +1,12 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import {
-  faChevronDown,
-  faMagnifyingGlass,
-} from "@fortawesome/free-solid-svg-icons";
+import { faMagnifyingGlass } from "@fortawesome/free-solid-svg-icons";
 
 import MobileHeader from "./mobile-header/MobileHeader";
 import DesktopSearch from "@/components/layout/DesktopSearch";
@@ -20,8 +17,7 @@ import {
   getConditionHref,
   type ConditionFilterValue,
 } from "@/lib/inventory";
-
-type Language = "EN" | "ID";
+import type { CarStatus } from "@/types/cars";
 
 interface NavItem {
   href: string;
@@ -32,6 +28,12 @@ interface NavItem {
 const WHATSAPP_URL = "https://wa.me/6283120996468";
 const SEARCH_PLACEHOLDER_TEXT = "Klik disini untuk mencari mobil";
 
+/** Status yang dihitung sebagai "tersedia" (sama dengan halaman inventaris). */
+const COUNTED_STATUSES: CarStatus[] = ["available", "booked"];
+
+/** Jumlah merek terbanyak yang ditampilkan di placeholder. */
+const MAX_BRAND_HINTS = 5;
+
 const NAV_ITEMS: NavItem[] = [
   { href: INVENTORY_PATH, label: "Inventaris", condition: "" },
   { href: getConditionHref("Used"), label: "Mobil Bekas", condition: "Used" },
@@ -39,14 +41,34 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/contactus", label: "Kontak Kami" },
 ];
 
-const LANGUAGES: { code: Language; label: string }[] = [
-  { code: "EN", label: "English" },
-  { code: "ID", label: "Indonesia" },
-];
+/** Hitung unit per merek, urut dari terbanyak, jadikan kalimat placeholder. */
+function buildBrandHints(rows: { brand: string | null }[]): string[] {
+  const counts = new Map<string, { label: string; count: number }>();
 
-function TypewriterPlaceholder({ text }: { text: string }) {
+  for (const row of rows) {
+    const label = row.brand?.trim();
+    if (!label) continue;
+
+    const key = label.toLowerCase();
+    const entry = counts.get(key);
+
+    if (entry) entry.count += 1;
+    else counts.set(key, { label, count: 1 });
+  }
+
+  return [...counts.values()]
+    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))
+    .slice(0, MAX_BRAND_HINTS)
+    .map(({ label, count }) => `Mobil ${label} Tersedia ${count} Unit`);
+}
+
+function TypewriterPlaceholder({ texts }: { texts: string[] }) {
   const [displayedText, setDisplayedText] = useState("");
   const [isDeleting, setIsDeleting] = useState(false);
+  const [textIndex, setTextIndex] = useState(0);
+
+  const total = texts.length;
+  const text = texts[textIndex % total] ?? "";
 
   useEffect(() => {
     let timeout: ReturnType<typeof setTimeout>;
@@ -55,31 +77,32 @@ function TypewriterPlaceholder({ text }: { text: string }) {
       timeout = setTimeout(() => {
         setDisplayedText(text.slice(0, displayedText.length + 1));
       }, 65);
-    } else if (!isDeleting && displayedText.length === text.length) {
+    } else if (!isDeleting && displayedText.length >= text.length) {
       timeout = setTimeout(() => {
         setIsDeleting(true);
       }, 1500);
     } else if (isDeleting && displayedText.length > 0) {
       timeout = setTimeout(() => {
-        setDisplayedText(text.slice(0, displayedText.length - 1));
+        setDisplayedText((prev) => prev.slice(0, -1));
       }, 35);
     } else if (isDeleting && displayedText.length === 0) {
       timeout = setTimeout(() => {
         setIsDeleting(false);
+        setTextIndex((prev) => (prev + 1) % total);
       }, 450);
     }
 
     return () => clearTimeout(timeout);
-  }, [displayedText, isDeleting, text]);
+  }, [displayedText, isDeleting, text, total]);
 
   return (
-    <span className="inline-flex min-w-0 items-center truncate text-xs font-medium uppercase italic tracking-wide">
+    <span className="inline-flex min-w-0 items-center truncate text-[11px] font-normal uppercase italic tracking-normal xl:text-[13px]">
       <span className="truncate">{displayedText}</span>
       <motion.span
         aria-hidden="true"
         animate={{ opacity: [1, 0, 1] }}
         transition={{ duration: 0.8, repeat: Infinity, ease: "linear" }}
-        className="ml-0.5 inline-block h-3.5 w-[1.5px] shrink-0 bg-current not-italic"
+        className="ml-0.5 inline-block h-4 w-[1.5px] shrink-0 bg-current not-italic"
       />
     </span>
   );
@@ -96,9 +119,8 @@ export default function Navbar() {
   const isOnInventory = pathname.startsWith(INVENTORY_PATH);
 
   const [isDesktopSearchOpen, setIsDesktopSearchOpen] = useState(false);
-  const [language, setLanguage] = useState<Language>("EN");
-  const [isLangDropdownOpen, setIsLangDropdownOpen] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [brandHints, setBrandHints] = useState<string[]>([]);
 
   const [searchQuery, setSearchQuery] = useState(currentSearchInUrl);
   const [prevSearchInUrl, setPrevSearchInUrl] = useState(currentSearchInUrl);
@@ -107,6 +129,15 @@ export default function Navbar() {
     setPrevSearchInUrl(currentSearchInUrl);
     setSearchQuery(currentSearchInUrl);
   }
+
+  // Selang-seling: teks awal, merek 1, teks awal, merek 2, dst.
+  const placeholderTexts = useMemo(
+    () =>
+      brandHints.length === 0
+        ? [SEARCH_PLACEHOLDER_TEXT]
+        : brandHints.flatMap((hint) => [SEARCH_PLACEHOLDER_TEXT, hint]),
+    [brandHints],
+  );
 
   const authHref = isLoggedIn ? "/admin/dashboard" : "/admin/login";
   const authLabel = isLoggedIn ? "Dashboard" : "Masuk";
@@ -150,13 +181,29 @@ export default function Navbar() {
     return () => subscription.unsubscribe();
   }, []);
 
-  const selectLanguage = (code: Language) => {
-    setLanguage(code);
-    setIsLangDropdownOpen(false);
-  };
+  // Ambil jumlah unit per merek untuk teks placeholder pencarian.
+  useEffect(() => {
+    let cancelled = false;
 
-  const currentLanguageLabel =
-    LANGUAGES.find((lang) => lang.code === language)?.label ?? "English";
+    const loadBrandHints = async () => {
+      const supabase = createClient();
+
+      const { data, error } = await supabase
+        .from("cars")
+        .select("brand")
+        .in("status", COUNTED_STATUSES);
+
+      if (cancelled || error || !data) return;
+
+      setBrandHints(buildBrandHints(data));
+    };
+
+    loadBrandHints();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   return (
     <>
@@ -167,14 +214,14 @@ export default function Navbar() {
         authLabel={authLabel}
       />
 
-      <header className="fixed left-0 top-0 z-50 hidden w-full bg-primary text-secondary-dark shadow-[0_2px_10px_rgba(0,0,0,0.12)] lg:block">
-        <div className="mx-auto flex h-20 w-full max-w-[1400px] items-center justify-between px-12">
+      <header className="fixed left-0 top-0 z-50 hidden w-full bg-primary text-secondary-dark shadow-[0_2px_10px_rgba(0,0,0,0.25)] lg:block">
+        <div className="mx-auto flex h-20 w-full max-w-[1400px] items-center px-6 xl:px-12">
           <Link
             href="/cars"
             aria-label="Homepage"
             className="flex shrink-0 items-center focus:outline-none focus:ring-2 focus:ring-secondary-dark focus:ring-offset-2 focus:ring-offset-primary"
           >
-            <figure className="relative m-0 h-12 w-52">
+            <figure className="relative m-0 h-12 w-44 xl:w-52">
               <Image
                 src="/images/logo.png"
                 alt="Showroom Logo"
@@ -185,23 +232,26 @@ export default function Navbar() {
             </figure>
           </Link>
 
+          {/* Kolom pencarian */}
           <button
             type="button"
             onClick={() => setIsDesktopSearchOpen(true)}
             aria-label="Open Search"
-            className="ml-8 flex h-12 w-72 shrink-0 cursor-pointer items-center gap-3 border-x border-line px-5 text-left transition-colors hover:text-secondary-dark"
+            className="ml-4 flex h-12 w-72 shrink-0 cursor-pointer items-center gap-2.5 border-x border-line px-4 text-left transition-colors hover:text-secondary-dark xl:ml-8 xl:w-[18rem] xl:gap-3 xl:px-5"
           >
             <FontAwesomeIcon
               icon={faMagnifyingGlass}
               className="h-4 w-4 shrink-0"
               style={{ width: "1rem", height: "1rem" }}
             />
-            <TypewriterPlaceholder text={SEARCH_PLACEHOLDER_TEXT} />
+            <TypewriterPlaceholder texts={placeholderTexts} />
           </button>
 
+          {/* Menu: flex-1 + justify-center + padding kiri = kanan, jadi simetris
+              antara garis border kolom pencarian dan tombol di kanan */}
           <nav
             aria-label="Main Navigation"
-            className="ml-auto flex items-center gap-7 text-[13px] font-bold uppercase tracking-wide"
+            className="flex min-w-0 flex-1 items-center justify-center gap-3 px-3 text-[12px] font-bold uppercase tracking-wide xl:gap-5 xl:px-6 xl:text-[13px] 2xl:gap-8"
           >
             {NAV_ITEMS.map((item) => {
               const isActive = isNavItemActive(item);
@@ -210,65 +260,19 @@ export default function Navbar() {
                   key={item.href}
                   href={item.href}
                   aria-current={isActive ? "page" : undefined}
-                  className={`border-b-2 py-1 transition-colors ${
+                  className={`whitespace-nowrap border-b-2 py-1 transition-colors duration-500 ease-in-out hover:text-accent-dark ${
                     isActive
                       ? "border-accent text-secondary-dark"
-                      : "border-transparent hover:text-secondary-dark"
+                      : "border-transparent"
                   }`}
                 >
                   {item.label}
                 </Link>
               );
             })}
-
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setIsLangDropdownOpen((prev) => !prev)}
-                className="flex cursor-pointer items-center gap-1.5 uppercase transition-colors hover:text-secondary-dark"
-                aria-haspopup="true"
-                aria-expanded={isLangDropdownOpen}
-              >
-                <span>{currentLanguageLabel}</span>
-                <FontAwesomeIcon
-                  icon={faChevronDown}
-                  className={`h-2.5 w-2.5 transition-transform duration-300 ${
-                    isLangDropdownOpen ? "rotate-180" : ""
-                  }`}
-                />
-              </button>
-
-              <AnimatePresence>
-                {isLangDropdownOpen && (
-                  <motion.ul
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: 10 }}
-                    transition={{ duration: 0.2 }}
-                    className="absolute right-0 top-full z-50 mt-3 w-36 border border-line bg-primary py-2 text-left shadow-xl"
-                  >
-                    {LANGUAGES.map((lang) => (
-                      <li key={lang.code}>
-                        <button
-                          type="button"
-                          onClick={() => selectLanguage(lang.code)}
-                          className={`w-full cursor-pointer px-4 py-2 text-left text-xs uppercase tracking-widest transition-colors hover:bg-surface ${
-                            language === lang.code
-                              ? "font-bold text-secondary-dark"
-                              : "text-muted"
-                          }`}
-                        >
-                          {lang.label}
-                        </button>
-                      </li>
-                    ))}
-                  </motion.ul>
-                )}
-              </AnimatePresence>
-            </div>
           </nav>
 
-          <div className="ml-6 flex w-36 shrink-0 flex-col gap-1">
+          <div className="flex w-36 shrink-0 flex-col gap-1">
             <a
               href={WHATSAPP_URL}
               target="_blank"

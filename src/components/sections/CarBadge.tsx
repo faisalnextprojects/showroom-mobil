@@ -21,10 +21,10 @@ const SIZE_STYLES: Record<
   { top: string; label: string; fold: string }
 > = {
   default: {
-    top: "top-2 sm:top-2.5",
+    top: "top-1.5 sm:top-2.5",
     label:
-      "py-1.5 pl-5 pr-8 text-sm font-bold sm:py-2 sm:pl-6 sm:pr-10 sm:text-base",
-    fold: "h-2 w-2 sm:h-2.5 sm:w-2.5",
+      "py-1 pl-3.5 pr-6 text-xs font-bold sm:py-2 sm:pl-6 sm:pr-10 sm:text-base",
+    fold: "h-1.5 w-1.5 sm:h-2.5 sm:w-2.5",
   },
   compact: {
     top: "top-1.5 sm:top-2",

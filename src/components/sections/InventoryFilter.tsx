@@ -70,7 +70,12 @@ const SORT_OPTIONS = [
 
 const SKELETON_COUNT = 8;
 
+/** Sidebar filter desktop: menempel di bawah navbar saat scroll. */
 const SIDEBAR_STICKY_CLASS = "lg:sticky lg:top-28 lg:self-start";
+
+/** Bar Filter + Urutkan di mobile: menempel tepat di bawah navbar (80px). */
+const MOBILE_BAR_STICKY_CLASS =
+  "sticky top-20 z-40 -mx-4 bg-surface px-4 py-2 sm:-mx-8 sm:px-8 lg:static lg:z-auto lg:mx-0 lg:bg-transparent lg:p-0";
 
 type FilterKey =
   | "brand"
@@ -494,7 +499,10 @@ export default function InventoryFilter({
     return (
       <div className="mx-auto w-full max-w-[1800px] px-4 pt-4 sm:px-8 xl:px-12">
         <div className="grid gap-y-4 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-x-6 xl:grid-cols-[18rem_minmax(0,1fr)]">
-          <div className="flex items-center gap-3 sm:justify-end lg:col-span-2 lg:row-start-1">
+          {/* Bar Filter + Urutkan: sticky di mobile */}
+          <div
+            className={`flex items-center gap-3 sm:justify-end lg:col-span-2 lg:row-start-1 ${MOBILE_BAR_STICKY_CLASS}`}
+          >
             <button
               type="button"
               onClick={() => setIsFilterOpen((prev) => !prev)}
@@ -517,6 +525,7 @@ export default function InventoryFilter({
             />
           </div>
 
+          {/* Sidebar filter: sticky di desktop */}
           <aside
             aria-label="Filter Kendaraan"
             className={`${isFilterOpen ? "block" : "hidden"} z-30 lg:col-start-1 lg:row-start-2 lg:block ${SIDEBAR_STICKY_CLASS}`}

@@ -235,13 +235,13 @@ export default function Footer() {
             ))}
           </ul>
 
-          <p className="text-[11px] font-extrabold uppercase tracking-wider text-neutral-900">
+          <p className="text-[15px] font-extrabold uppercase tracking-wider text-neutral-900">
             POWERED BY{" "}
             <span className="font-black italic tracking-tight text-neutral-900">
-              SPEED
+              FAISA
             </span>
             <span className="font-black italic tracking-tight text-neutral-400">
-              DIGITAL
+              L ADRIANSYAH
             </span>
           </p>
         </div>

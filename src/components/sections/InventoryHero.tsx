@@ -31,6 +31,15 @@ export default function InventoryHero({
 }: InventoryHeroProps) {
   return (
     <>
+      {/* Breadcrumb khusus mobile: paling atas, di atas gambar, bg biru */}
+      <div className="bg-secondary text-primary lg:hidden">
+        <div className="mx-auto w-full max-w-[1800px] px-4 py-2.5 sm:px-8">
+          <div className="brightness-0 invert">
+            <Breadcrumb items={breadcrumbs} containerClassName="w-full" />
+          </div>
+        </div>
+      </div>
+
       <header className="relative overflow-hidden">
         <Image
           src="/images/inventor/inventor_bg.webp"
@@ -54,7 +63,8 @@ export default function InventoryHero({
 
       <div className="bg-secondary text-primary">
         <div className="mx-auto grid w-full max-w-[1800px] px-4 sm:px-8 lg:grid-cols-[1fr_auto_1fr] lg:items-center xl:px-12">
-          <div className="pt-3 brightness-0 invert lg:py-0">
+          {/* Breadcrumb desktop: tetap di bar biru bawah hero */}
+          <div className="hidden brightness-0 invert lg:block">
             <Breadcrumb items={breadcrumbs} containerClassName="w-full" />
           </div>
 

@@ -3,7 +3,13 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faGauge, faCar, faTags, faGear, faSignOut } from "@fortawesome/free-solid-svg-icons";
+import {
+  faGauge,
+  faCar,
+  faTags,
+  faGear,
+  faSignOut,
+} from "@fortawesome/free-solid-svg-icons";
 
 export default function Sidebar() {
   const pathname = usePathname();
@@ -24,8 +30,12 @@ export default function Sidebar() {
             ADM
           </div>
           <div>
-            <h2 className="text-sm font-bold text-neutral-900">AutoLux Admin</h2>
-            <span className="text-[10px] text-neutral-400">Panel Kelola Portal</span>
+            <h2 className="text-sm font-bold text-neutral-900">
+              AutoLux Admin
+            </h2>
+            <span className="text-[10px] text-neutral-400">
+              Panel Kelola Portal
+            </span>
           </div>
         </div>
 
@@ -43,7 +53,10 @@ export default function Sidebar() {
                     : "text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900"
                 }`}
               >
-                <FontAwesomeIcon icon={item.icon} className={`h-4 w-4 ${isActive ? "text-white" : "text-neutral-400"}`} />
+                <FontAwesomeIcon
+                  icon={item.icon}
+                  className={`h-4 w-4 ${isActive ? "text-white" : "text-neutral-400"}`}
+                />
                 {item.label}
               </Link>
             );
