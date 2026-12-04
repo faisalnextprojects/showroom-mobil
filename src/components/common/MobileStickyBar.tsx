@@ -246,15 +246,15 @@ export default function MobileStickyBar({
                     className="text-black"
                   />
                   {activeModal === "booking"
-                    ? "Book Vehicle"
-                    : "Schedule Test Drive"}
+                    ? "Formulir Booking"
+                    : "Formulir Test Drive"}
                 </h2>
               </div>
 
               {/* Car Summary */}
               <div className="my-3 p-3 bg-neutral-100 rounded-lg border border-neutral-200">
                 <p className="text-[10px] text-neutral-500 uppercase font-bold tracking-wider">
-                  Selected Unit
+                  Pilihan Unit
                 </p>
                 <p className="text-sm font-bold text-black">
                   {displayCarTitle} {year ? `(${year})` : ""}
@@ -270,14 +270,14 @@ export default function MobileStickyBar({
               <form onSubmit={handleSubmit} className="space-y-3.5 mt-2">
                 <div>
                   <label className="block text-xs font-semibold text-neutral-700 mb-1">
-                    Full Name *
+                    Nama Lengkap *
                   </label>
                   <input
                     type="text"
                     required
                     name="name"
                     autoComplete="name"
-                    placeholder="Your Name"
+                    placeholder="Nama Lengkap"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     className="w-full rounded-lg border border-neutral-300 px-3 py-2.5 text-sm text-black focus:border-black focus:outline-none focus:ring-1 focus:ring-black bg-neutral-50"
@@ -286,14 +286,14 @@ export default function MobileStickyBar({
 
                 <div>
                   <label className="block text-xs font-semibold text-neutral-700 mb-1">
-                    Phone / WhatsApp *
+                    Nomor Telpon / WhatsApp *
                   </label>
                   <input
                     type="tel"
                     required
                     name="phone"
                     autoComplete="tel"
-                    placeholder="Your Phone Number"
+                    placeholder="Nomor Telpon"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     className="w-full rounded-lg border border-neutral-300 px-3 py-2.5 text-sm text-black focus:border-black focus:outline-none focus:ring-1 focus:ring-black bg-neutral-50"
@@ -303,7 +303,7 @@ export default function MobileStickyBar({
                 <div>
                   <label className="block text-xs font-semibold text-neutral-700 mb-1">
                     {activeModal === "booking"
-                      ? "Arrival Date & Time *"
+                      ? "Tanggal & Waktu *"
                       : "Test Drive Date & Time *"}
                   </label>
                   <input
@@ -317,11 +317,11 @@ export default function MobileStickyBar({
 
                 <div>
                   <label className="block text-xs font-semibold text-neutral-700 mb-1">
-                    Additional Notes
+                    Catatan Tambahan (Opsional)
                   </label>
                   <textarea
                     rows={2}
-                    placeholder="Optional requests or notes..."
+                    placeholder="Permintaan atau catatan opsional..."
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
                     className="w-full rounded-lg border border-neutral-300 px-3 py-2.5 text-sm text-black focus:border-black focus:outline-none focus:ring-1 focus:ring-black bg-neutral-50"
@@ -336,14 +336,14 @@ export default function MobileStickyBar({
                     disabled={isSubmitting}
                     className="flex-1 rounded-xl border border-neutral-300 py-3 text-sm font-semibold text-black active:bg-neutral-100 transition-colors disabled:opacity-50"
                   >
-                    Cancel
+                    Batalkan
                   </button>
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="flex-1 rounded-xl bg-black py-3 text-sm font-semibold text-white active:bg-neutral-800 transition-colors disabled:opacity-50"
+                    className="flex-1 rounded-xl bg-secondary-dark py-3 text-sm font-semibold text-white active:bg-neutral-800 transition-colors disabled:opacity-50"
                   >
-                    {isSubmitting ? "Processing..." : "Send"}
+                    {isSubmitting ? "Processing..." : "Kirim"}
                   </button>
                 </div>
               </form>
