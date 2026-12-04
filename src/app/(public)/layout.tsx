@@ -1,5 +1,6 @@
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
+import ChatWidget from "@/components/chat/ChatWidget";
 
 export default function PublicLayout({
   children,
@@ -16,6 +17,9 @@ export default function PublicLayout({
 
       {/* Footer */}
       <Footer />
+
+      {/* Chat asisten melayang */}
+      <ChatWidget />
     </div>
   );
 }

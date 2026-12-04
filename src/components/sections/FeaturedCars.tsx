@@ -55,7 +55,7 @@ export default async function FeaturedCars() {
           href={INVENTORY_PATH}
           className="inline-flex h-14 items-center justify-center bg-secondary px-8 text-sm font-extrabold uppercase italic tracking-wider text-primary transition-opacity focus:outline-none focus:ring-2 focus:ring-secondary-dark focus:ring-offset-2 focus:ring-offset-primary sm:text-base"
         >
-          Lihat Semua Mobil
+          Lihat Semua Stok Mobil
         </Link>
       </footer>
     </section>
