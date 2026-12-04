@@ -1,30 +1,49 @@
-import { createPublicClient } from "@/lib/supabase/public";
 import { notFound } from "next/navigation";
 import { unstable_cache } from "next/cache";
-import Breadcrumb from "@/components/common/Breadcrumb";
+import Image from "next/image";
+import Link from "next/link";
+import { createPublicClient } from "@/lib/supabase/public";
 import CarDetailContent from "@/components/sections/CarDetailContent";
+import DetailSectionNav, {
+  type DetailSectionLink,
+} from "@/components/sections/DetailSectionNav";
 import MobileStickyBar from "@/components/common/MobileStickyBar";
 import DesktopCarActions from "@/components/sections/DesktopCarActions";
-import FontAwesomeIcon from "@/components/common/FontAwesomeIcon";
-import {
-  faGasPump,
-  faGears,
-  faCalendar,
-  faRoad,
-  faCar,
-  faTag,
-} from "@fortawesome/free-solid-svg-icons";
-import type { Car } from "@/types/cars";
+import { CONDITION_LABELS, FUEL_LABELS, type Car } from "@/types/cars";
 
 interface CarDetailPageProps {
   params: Promise<{ slug: string }>;
 }
 
+interface SpecItem {
+  label: string;
+  value: string | number | null | undefined;
+}
+
+interface SpecListProps {
+  items: SpecItem[];
+  variant: "inline" | "stacked";
+}
+
+interface PhotoSectionProps {
+  id: string;
+  title: string;
+  images: string[];
+  altText: string;
+}
+
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+const SECTION_HEADING_CLASS =
+  "border-b border-line pb-3 text-2xl font-bold uppercase text-secondary";
+
 function isUUID(value: string) {
   return UUID_REGEX.test(value);
+}
+
+function formatRupiah(value: number) {
+  return `IDR ${value.toLocaleString("id-ID")}`;
 }
 
 const getCachedCar = unstable_cache(
@@ -56,6 +75,70 @@ const getCachedCar = unstable_cache(
   ["car-detail-cache-key"],
   { revalidate: 3600, tags: ["cars"] },
 );
+
+function SpecList({ items, variant }: SpecListProps) {
+  const isStacked = variant === "stacked";
+
+  return (
+    <dl className={isStacked ? "px-5 pb-4" : undefined}>
+      {items.map(({ label, value }) => (
+        <div
+          key={label}
+          className={
+            isStacked
+              ? "border-b border-line py-3 last:border-b-0"
+              : "flex items-center justify-between gap-4 border-b border-line py-2.5 last:border-b-0"
+          }
+        >
+          <dt className="text-xs font-bold uppercase tracking-wide text-muted">
+            {label}
+          </dt>
+          <dd
+            className={
+              isStacked
+                ? "mt-1 text-base text-secondary"
+                : "text-right text-sm text-secondary"
+            }
+          >
+            {value || "-"}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function PhotoSection({ id, title, images, altText }: PhotoSectionProps) {
+  if (images.length === 0) return null;
+
+  return (
+    <section
+      id={id}
+      aria-labelledby={`${id}-heading`}
+      className="scroll-mt-32 space-y-4"
+    >
+      <h2 id={`${id}-heading`} className={SECTION_HEADING_CLASS}>
+        {title}
+      </h2>
+      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        {images.map((src, index) => (
+          <li
+            key={src}
+            className="relative aspect-[4/3] overflow-hidden bg-primary"
+          >
+            <Image
+              src={src}
+              alt={`${altText} - foto ${title.toLowerCase()} ke-${index + 1}`}
+              fill
+              sizes="(max-width: 640px) 50vw, 25vw"
+              className="object-cover"
+            />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 
 export default async function CarDetailPage({ params }: CarDetailPageProps) {
   const resolvedParams = await params;
@@ -92,149 +175,195 @@ export default async function CarDetailPage({ params }: CarDetailPageProps) {
   const carTitle =
     car.title || `${car.brand} ${car.model} ${car.variant || ""}`.trim();
 
+  const conditionLabel = CONDITION_LABELS[car.condition] ?? car.condition;
+  const fuelLabel = FUEL_LABELS[car.fuel_type] ?? car.fuel_type;
+
+  const mileageLabel = car.mileage
+    ? `${Number(car.mileage).toLocaleString("id-ID")} km`
+    : "-";
+
   const whatsappInquireMsg = encodeURIComponent(
     `Halo, saya tertarik dengan ${carTitle} (${car.year}). Mohon informasi detailnya.`,
   );
 
+  const quickSpecs: SpecItem[] = [
+    { label: "Kondisi", value: conditionLabel },
+    { label: "Tahun", value: car.year },
+    { label: "Jarak Tempuh", value: mileageLabel },
+    { label: "Transmisi", value: car.transmission },
+    { label: "Bahan Bakar", value: fuelLabel },
+  ];
+
+  const fullSpecs: SpecItem[] = [
+    { label: "Merek", value: car.brand },
+    { label: "Model", value: car.model },
+    { label: "Varian", value: car.variant },
+    { label: "Kondisi", value: conditionLabel },
+    { label: "Tahun", value: car.year },
+    { label: "Jarak Tempuh", value: mileageLabel },
+    { label: "Transmisi", value: car.transmission },
+    { label: "Bahan Bakar", value: fuelLabel },
+  ];
+
+  const exteriorImages = car.exterior_images ?? [];
+  const interiorImages = car.interior_images ?? [];
+
+  const sectionLinks: DetailSectionLink[] = [
+    { id: "deskripsi", label: "Deskripsi" },
+    ...(exteriorImages.length > 0
+      ? [{ id: "eksterior", label: "Eksterior" }]
+      : []),
+    ...(interiorImages.length > 0
+      ? [{ id: "interior", label: "Interior" }]
+      : []),
+  ];
+
   return (
-    <main className="relative min-h-screen bg-primary pb-28 pt-20 text-neutral-100 sm:pt-24 lg:pb-20 lg:pt-28">
-      <Breadcrumb
-        items={[
-          { label: "Beranda", href: "/cars" },
-          { label: "Inventaris", href: "/cars/inventor" },
-          { label: carTitle },
-        ]}
-        className="py-4"
-      />
-
-      <div className="mx-auto max-w-7xl px-4 pt-4 sm:px-6 lg:px-8">
-        <CarDetailContent car={car}>
-          <article className="space-y-6">
-            <header className="space-y-2">
-              <h1 className="text-2xl font-semibold leading-tight tracking-tight text-white sm:text-3xl lg:text-4xl">
+    <main className="min-h-screen bg-surface text-ink">
+      <div className="bg-primary pb-10 pt-20 sm:pt-24 lg:pt-28">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <nav aria-label="Breadcrumb" className="py-4">
+            <ol className="flex items-center gap-2 text-sm">
+              <li className="shrink-0">
+                <Link
+                  href="/cars"
+                  className="font-bold uppercase text-secondary underline underline-offset-2 hover:text-secondary-dark"
+                >
+                  Beranda
+                </Link>
+              </li>
+              <li aria-hidden="true" className="shrink-0 text-muted">
+                ›
+              </li>
+              <li className="shrink-0">
+                <Link
+                  href="/cars/inventor"
+                  className="font-bold uppercase text-secondary underline underline-offset-2 hover:text-secondary-dark"
+                >
+                  Inventaris
+                </Link>
+              </li>
+              <li aria-hidden="true" className="shrink-0 text-muted">
+                ›
+              </li>
+              <li aria-current="page" className="min-w-0 truncate text-muted">
                 {carTitle}
-              </h1>
+              </li>
+            </ol>
+          </nav>
 
-              <div className="pt-1">
-                <span className="block text-[10px] font-medium uppercase tracking-widest text-neutral-400 sm:text-xs">
-                  Harga
-                </span>
-                <div className="mt-1 flex flex-wrap items-baseline gap-3">
-                  <p className="text-2xl font-bold tracking-tight text-[#b89563] sm:text-3xl lg:text-4xl">
-                    IDR {finalPrice.toLocaleString("id-ID")}
+          <CarDetailContent car={car}>
+            <article className="space-y-5">
+              <header className="space-y-1">
+                <p className="text-xl font-light uppercase tracking-wide text-secondary sm:text-2xl">
+                  {car.year} {car.brand}
+                </p>
+                <h1 className="text-2xl font-bold uppercase leading-tight text-secondary sm:text-3xl">
+                  {carTitle}
+                </h1>
+              </header>
+
+              <section
+                aria-label="Harga"
+                className="flex items-stretch border-2 border-line"
+              >
+                <div className="flex flex-1 flex-wrap items-baseline gap-x-3 px-4 py-3">
+                  <p className="text-2xl font-bold text-secondary">
+                    {formatRupiah(finalPrice)}
                   </p>
-
                   {hasDiscount && (
-                    <div className="flex items-center gap-2">
-                      <span className="text-base font-medium text-neutral-500 line-through sm:text-lg">
-                        IDR {rawPrice.toLocaleString("id-ID")}
-                      </span>
-                      <span className="rounded-xs bg-red-600/90 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white sm:text-xs">
-                        Hemat {discountPercentage}%
-                      </span>
-                    </div>
+                    <p className="text-sm text-muted line-through">
+                      {formatRupiah(rawPrice)}
+                    </p>
                   )}
                 </div>
-              </div>
-            </header>
 
-            <section aria-label="Spesifikasi Utama">
-              <dl className="divide-y divide-neutral-800/80 border-y border-neutral-800">
-                <div className="flex items-center justify-between py-3">
-                  <dt className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-neutral-400">
-                    <FontAwesomeIcon
-                      icon={faCar}
-                      aria-hidden="true"
-                      className="h-4 w-4 text-neutral-500"
-                    />
-                    Merek
-                  </dt>
-                  <dd className="text-sm font-bold uppercase text-white">
-                    {car.brand}
-                  </dd>
-                </div>
+                {hasDiscount && (
+                  <p className="flex shrink-0 flex-col items-center justify-center bg-secondary px-4 text-center text-xs font-bold uppercase italic leading-tight text-white">
+                    <span>Hemat</span>
+                    <span className="text-base">{discountPercentage}%</span>
+                  </p>
+                )}
+              </section>
 
-                <div className="flex items-center justify-between py-3">
-                  <dt className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-neutral-400">
-                    <FontAwesomeIcon
-                      icon={faTag}
-                      aria-hidden="true"
-                      className="h-4 w-4 text-neutral-500"
-                    />
-                    Kondisi
-                  </dt>
-                  <dd className="text-sm font-bold uppercase text-white">
-                    {car.condition}
-                  </dd>
-                </div>
+              <section aria-label="Spesifikasi Utama">
+                <SpecList items={quickSpecs} variant="inline" />
+              </section>
 
-                <div className="flex items-center justify-between py-3">
-                  <dt className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-neutral-400">
-                    <FontAwesomeIcon
-                      icon={faCalendar}
-                      aria-hidden="true"
-                      className="h-4 w-4 text-neutral-500"
-                    />
-                    Tahun
-                  </dt>
-                  <dd className="text-sm font-bold uppercase text-white">
-                    {car.year}
-                  </dd>
-                </div>
+              <section
+                aria-labelledby="heading-tertarik"
+                className="hidden space-y-3 lg:block"
+              >
+                <h2
+                  id="heading-tertarik"
+                  className="text-center text-lg text-secondary"
+                >
+                  Tertarik dengan kendaraan ini?
+                </h2>
+                <DesktopCarActions
+                  car={car}
+                  whatsappInquireMsg={whatsappInquireMsg}
+                />
+              </section>
+            </article>
+          </CarDetailContent>
+        </div>
+      </div>
 
-                <div className="flex items-center justify-between py-3">
-                  <dt className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-neutral-400">
-                    <FontAwesomeIcon
-                      icon={faRoad}
-                      aria-hidden="true"
-                      className="h-4 w-4 text-neutral-500"
-                    />
-                    Jarak Tempuh
-                  </dt>
-                  <dd className="text-sm font-bold uppercase text-white">
-                    {car.mileage
-                      ? `${Number(car.mileage).toLocaleString("id-ID")} km`
-                      : "-"}
-                  </dd>
-                </div>
+      <section
+        aria-label="Detail Kendaraan"
+        className="pb-28 pt-10 lg:pb-20 lg:pt-12"
+      >
+        <div className="mx-auto grid max-w-7xl grid-cols-1 gap-8 px-4 sm:px-6 lg:grid-cols-12 lg:px-8">
+          <div className="hidden lg:col-span-2 lg:block">
+            <DetailSectionNav links={sectionLinks} />
+          </div>
 
-                <div className="flex items-center justify-between py-3">
-                  <dt className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-neutral-400">
-                    <FontAwesomeIcon
-                      icon={faGears}
-                      aria-hidden="true"
-                      className="h-4 w-4 text-neutral-500"
-                    />
-                    Transmisi
-                  </dt>
-                  <dd className="text-sm font-bold uppercase text-white">
-                    {car.transmission}
-                  </dd>
-                </div>
-
-                <div className="flex items-center justify-between py-3">
-                  <dt className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-neutral-400">
-                    <FontAwesomeIcon
-                      icon={faGasPump}
-                      aria-hidden="true"
-                      className="h-4 w-4 text-neutral-500"
-                    />
-                    Bahan Bakar
-                  </dt>
-                  <dd className="text-sm font-bold uppercase text-white">
-                    {car.fuel_type}
-                  </dd>
-                </div>
-              </dl>
+          <div className="space-y-12 lg:col-span-6">
+            <section
+              id="deskripsi"
+              aria-labelledby="deskripsi-heading"
+              className="scroll-mt-32 space-y-4"
+            >
+              <h2 id="deskripsi-heading" className={SECTION_HEADING_CLASS}>
+                Deskripsi
+              </h2>
+              <p className="whitespace-pre-line text-base leading-relaxed text-ink">
+                {car.description ||
+                  "Belum ada deskripsi tambahan untuk unit ini. Hubungi kami untuk informasi lebih lanjut."}
+              </p>
             </section>
 
-            <DesktopCarActions
-              car={car}
-              whatsappInquireMsg={whatsappInquireMsg}
+            <PhotoSection
+              id="eksterior"
+              title="Eksterior"
+              images={exteriorImages}
+              altText={carTitle}
             />
-          </article>
-        </CarDetailContent>
-      </div>
+            <PhotoSection
+              id="interior"
+              title="Interior"
+              images={interiorImages}
+              altText={carTitle}
+            />
+          </div>
+
+          <aside
+            aria-labelledby="spesifikasi-heading"
+            className="lg:col-span-4"
+          >
+            <div className="bg-primary">
+              <h2
+                id="spesifikasi-heading"
+                className="border-b border-line px-5 py-5 text-center text-3xl font-bold uppercase text-secondary"
+              >
+                Spesifikasi
+              </h2>
+              <SpecList items={fullSpecs} variant="stacked" />
+            </div>
+          </aside>
+        </div>
+      </section>
 
       <MobileStickyBar carTitle={carTitle} year={car.year} car={car} />
     </main>

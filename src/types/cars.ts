@@ -29,6 +29,13 @@ export const FUEL_OPTIONS: FuelType[] = [
   "Electric",
 ];
 
+export const FUEL_LABELS: Record<FuelType, string> = {
+  Petrol: "Bensin",
+  Diesel: "Solar",
+  Hybrid: "Hybrid",
+  Electric: "Listrik",
+};
+
 export interface Car {
   id: string;
   slug: string;

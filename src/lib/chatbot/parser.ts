@@ -1,4 +1,4 @@
-import { CONDITION_LABELS } from "@/types/cars";
+import { CONDITION_LABELS, FUEL_LABELS } from "@/types/cars";
 import type { ConditionType, FuelType } from "@/types/cars";
 import {
   BRAND_ALIASES,
@@ -83,13 +83,6 @@ export interface MessageAnalysis {
   /** Merek/model hasil perbaikan typo, siap ditampilkan ke pengguna. */
   fixes: string[];
 }
-
-const FUEL_LABELS: Record<FuelType, string> = {
-  Petrol: "Bensin",
-  Diesel: "Diesel",
-  Hybrid: "Hybrid",
-  Electric: "Listrik",
-};
 
 const SORT_LABELS: Record<SortMode, string> = {
   price_asc: "Termurah",

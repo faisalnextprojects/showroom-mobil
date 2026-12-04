@@ -13,6 +13,7 @@ import {
   CONDITION_OPTIONS,
   TRANSMISSION_OPTIONS,
   FUEL_OPTIONS,
+  FUEL_LABELS,
 } from "@/types/cars";
 import FontAwesomeIcon from "@/components/common/FontAwesomeIcon";
 import {
@@ -49,6 +50,34 @@ const BRANDS = [
   "Mitsubishi",
 ] as const;
 
+const STATUS_OPTIONS: { value: CarStatus; label: string }[] = [
+  { value: "available", label: "Tersedia (Available)" },
+  { value: "reserved", label: "Dipesan (Reserved)" },
+  { value: "sold", label: "Terjual (Sold)" },
+];
+
+const NUMBER_FIELDS = ["year", "price", "discount_price", "mileage"];
+
+const INPUT_CLASS =
+  "w-full rounded-md border border-line bg-primary px-3 py-2 text-xs font-medium text-slate-900 placeholder:text-muted focus:border-secondary focus:outline-none";
+
+const LABEL_CLASS = "mb-1.5 block text-xs font-semibold text-slate-900";
+
+const SECTION_CLASS =
+  "space-y-5 rounded-lg border border-line bg-primary p-5 shadow-xs sm:p-6";
+
+const SECTION_TITLE_CLASS =
+  "text-sm font-bold uppercase tracking-wider text-slate-900";
+
+const UPLOAD_BUTTON_CLASS =
+  "absolute right-1 top-1 rounded-full bg-secondary/80 p-1 text-xs text-primary transition-colors hover:bg-second";
+
+const MODE_BUTTON_CLASS =
+  "flex items-center gap-1 rounded-xs px-2 py-0.5 text-[11px] font-medium transition-colors";
+
+type DiscountType = "percentage" | "fixed";
+type GalleryCategory = "main" | "exterior" | "interior";
+
 interface CarFormData {
   title: string;
   brand: string;
@@ -65,16 +94,130 @@ interface CarFormData {
   status: CarStatus;
 }
 
+const clampPercent = (value: number) => Math.min(100, Math.max(0, value));
+
+const calculateDiscount = (price: number, percent: number) =>
+  Math.round((price * percent) / 100);
+
+const calculatePercent = (price: number, discount: number) =>
+  price > 0 ? clampPercent(Math.round((discount / price) * 100)) : 0;
+
+const formatRupiah = (value: number) => `Rp ${value.toLocaleString("id-ID")}`;
+
+const generateTitle = (model: string, variant: string) =>
+  `${model} ${variant}`.replace(/\s+/g, " ").trim();
+
+const generateSlug = (text: string) =>
+  `${text.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${Date.now()}`;
+
+const getErrorMessage = (error: unknown, fallback: string) =>
+  error instanceof Error ? error.message : fallback;
+
+interface FieldProps {
+  id: string;
+  label: string;
+  children: React.ReactNode;
+}
+
+function Field({ id, label, children }: FieldProps) {
+  return (
+    <div>
+      <label htmlFor={id} className={LABEL_CLASS}>
+        {label}
+      </label>
+      {children}
+    </div>
+  );
+}
+
+interface SectionHeaderProps {
+  id: string;
+  title: string;
+  description: string;
+}
+
+function SectionHeader({ id, title, description }: SectionHeaderProps) {
+  return (
+    <header className="border-b border-line pb-3">
+      <h2 id={id} className={SECTION_TITLE_CLASS}>
+        {title}
+      </h2>
+      <p className="mt-0.5 text-xs text-muted">{description}</p>
+    </header>
+  );
+}
+
+interface GalleryFieldProps {
+  label: string;
+  uploadLabel: string;
+  alt: string;
+  images: string[];
+  withDivider?: boolean;
+  onUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  onRemove: (index: number) => void;
+}
+
+function GalleryField({
+  label,
+  uploadLabel,
+  alt,
+  images,
+  withDivider = false,
+  onUpload,
+  onRemove,
+}: GalleryFieldProps) {
+  return (
+    <div
+      className={`space-y-2 ${withDivider ? "border-t border-line pt-3" : ""}`}
+    >
+      <span className="block text-xs font-semibold text-slate-900">
+        {label}
+      </span>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+        {images.map((url, index) => (
+          <div
+            key={url}
+            className="relative aspect-4/3 overflow-hidden rounded-md border border-line"
+          >
+            <img src={url} alt={alt} className="h-full w-full object-cover" />
+            <button
+              type="button"
+              aria-label={`Hapus ${alt} ${index + 1}`}
+              onClick={() => onRemove(index)}
+              className={UPLOAD_BUTTON_CLASS}
+            >
+              <FontAwesomeIcon icon={faXmark} className="h-3 w-3" />
+            </button>
+          </div>
+        ))}
+        <label className="flex aspect-4/3 cursor-pointer flex-col items-center justify-center rounded-md border-2 border-dashed border-line bg-surface transition-colors hover:border-secondary">
+          <FontAwesomeIcon
+            icon={faCloudArrowUp}
+            className="h-5 w-5 text-muted"
+          />
+          <span className="mt-1 text-[11px] font-semibold text-slate-900">
+            {uploadLabel}
+          </span>
+          <input
+            type="file"
+            accept="image/*"
+            multiple
+            onChange={onUpload}
+            className="hidden"
+          />
+        </label>
+      </div>
+    </div>
+  );
+}
+
 export default function NewCarPage() {
   const router = useRouter();
 
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
-
-  const [discountType, setDiscountType] = useState<"percentage" | "fixed">(
-    "percentage",
-  );
-  const [discountPercent, setDiscountPercent] = useState<number>(0);
+  const [discountType, setDiscountType] = useState<DiscountType>("percentage");
+  const [discountPercent, setDiscountPercent] = useState(0);
 
   const [formData, setFormData] = useState<CarFormData>({
     title: "",
@@ -96,18 +239,7 @@ export default function NewCarPage() {
   const [exteriorImages, setExteriorImages] = useState<string[]>([]);
   const [interiorImages, setInteriorImages] = useState<string[]>([]);
 
-  const generateTitle = (brand: string, model: string, variant: string) => {
-    return `${brand} ${model} ${variant}`.replace(/\s+/g, " ").trim();
-  };
-
-  const handleBrandChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const newBrand = e.target.value;
-    setFormData((prev) => ({
-      ...prev,
-      brand: newBrand,
-      title: generateTitle(newBrand, prev.model, prev.variant),
-    }));
-  };
+  const finalNetPrice = Math.max(0, formData.price - formData.discount_price);
 
   const handleChange = (
     e: React.ChangeEvent<
@@ -115,139 +247,120 @@ export default function NewCarPage() {
     >,
   ) => {
     const { name, value } = e.target;
-    const isNumberField = [
-      "year",
-      "price",
-      "discount_price",
-      "mileage",
-    ].includes(name);
+    const parsedValue = NUMBER_FIELDS.includes(name)
+      ? value === ""
+        ? 0
+        : Number(value)
+      : value;
 
-    setFormData((prev) => {
-      const parsedValue = isNumberField
-        ? value === ""
-          ? 0
-          : Number(value)
-        : value;
+    const next: CarFormData = { ...formData, [name]: parsedValue };
 
-      const updated = {
-        ...prev,
-        [name]: parsedValue,
-      };
+    if (name === "model" || name === "variant") {
+      next.title = generateTitle(next.model, next.variant);
+    }
 
-      if (name === "price" && discountType === "percentage") {
-        const calculatedDiscount = Math.round(
-          ((parsedValue as number) * discountPercent) / 100,
-        );
-        updated.discount_price = calculatedDiscount;
-      }
+    if (name === "price" && discountType === "percentage") {
+      next.discount_price = calculateDiscount(next.price, discountPercent);
+    }
 
-      if (name === "discount_price" && discountType === "fixed") {
-        const p = updated.price;
-        const d = parsedValue as number;
-        if (p > 0) {
-          setDiscountPercent(
-            Math.min(100, Math.max(0, Math.round((d / p) * 100))),
-          );
-        }
-      }
+    if (name === "discount_price" && discountType === "fixed") {
+      setDiscountPercent(calculatePercent(next.price, next.discount_price));
+    }
 
-      if (name === "model" || name === "variant") {
-        const brand = updated.brand;
-        const model = name === "model" ? value : updated.model;
-        const variant = name === "variant" ? value : updated.variant;
-        updated.title = generateTitle(brand, model, variant);
-      }
-
-      return updated;
-    });
+    setFormData(next);
   };
 
-  const handleDiscountTypeChange = (type: "percentage" | "fixed") => {
+  const handleDiscountTypeChange = (type: DiscountType) => {
     setDiscountType(type);
+
     if (type === "percentage") {
-      const calculatedDiscount = Math.round(
-        (formData.price * discountPercent) / 100,
-      );
-      setFormData((prev) => ({ ...prev, discount_price: calculatedDiscount }));
-    } else {
-      if (formData.price > 0 && formData.discount_price > 0) {
-        setDiscountPercent(
-          Math.min(
-            100,
-            Math.max(
-              0,
-              Math.round((formData.discount_price / formData.price) * 100),
-            ),
-          ),
-        );
-      }
+      setFormData((prev) => ({
+        ...prev,
+        discount_price: calculateDiscount(prev.price, discountPercent),
+      }));
+      return;
     }
+
+    setDiscountPercent(
+      calculatePercent(formData.price, formData.discount_price),
+    );
   };
 
   const handleDiscountPercentChange = (
     e: React.ChangeEvent<HTMLInputElement>,
   ) => {
-    const val = e.target.value === "" ? 0 : Number(e.target.value);
-    const clampedPercent = Math.min(100, Math.max(0, val));
-    setDiscountPercent(clampedPercent);
+    const percent = clampPercent(
+      e.target.value === "" ? 0 : Number(e.target.value),
+    );
+    setDiscountPercent(percent);
 
     if (discountType === "percentage") {
-      const calculatedDiscount = Math.round(
-        (formData.price * clampedPercent) / 100,
-      );
-      setFormData((prev) => ({ ...prev, discount_price: calculatedDiscount }));
+      setFormData((prev) => ({
+        ...prev,
+        discount_price: calculateDiscount(prev.price, percent),
+      }));
     }
   };
 
-  const uploadFiles = async (files: FileList): Promise<string[]> => {
+  const uploadFiles = async (files: FileList) => {
     const supabase = createClient();
     const uploadedUrls: string[] = [];
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i];
-      const fileExt = file.name.split(".").pop();
-      const fileName = `${Date.now()}-${Math.random().toString(36).substring(2, 9)}.${fileExt}`;
-      const filePath = `units/${fileName}`;
 
-      const { error: uploadError } = await supabase.storage
+    for (const file of Array.from(files)) {
+      const extension = file.name.split(".").pop();
+      const randomId = Math.random().toString(36).substring(2, 9);
+      const filePath = `units/${Date.now()}-${randomId}.${extension}`;
+
+      const { error } = await supabase.storage
         .from("car-images")
         .upload(filePath, file);
 
-      if (uploadError) throw uploadError;
+      if (error) throw error;
 
-      const { data: publicUrlData } = supabase.storage
+      const { data } = supabase.storage
         .from("car-images")
         .getPublicUrl(filePath);
 
-      uploadedUrls.push(publicUrlData.publicUrl);
+      uploadedUrls.push(data.publicUrl);
     }
+
     return uploadedUrls;
   };
 
   const handleImageUpload = async (
     e: React.ChangeEvent<HTMLInputElement>,
-    category: "main" | "exterior" | "interior",
+    category: GalleryCategory,
   ) => {
-    const files = e.target.files;
+    const input = e.target;
+    const files = input.files;
     if (!files || files.length === 0) return;
+
+    const setters = {
+      main: setImages,
+      exterior: setExteriorImages,
+      interior: setInteriorImages,
+    };
 
     setUploading(true);
     try {
       const urls = await uploadFiles(files);
-      if (category === "main") setImages((prev) => [...prev, ...urls]);
-      if (category === "exterior")
-        setExteriorImages((prev) => [...prev, ...urls]);
-      if (category === "interior")
-        setInteriorImages((prev) => [...prev, ...urls]);
+      setters[category]((prev) => [...prev, ...urls]);
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : "Gagal mengunggah foto.");
+      alert(getErrorMessage(err, "Gagal mengunggah foto."));
     } finally {
       setUploading(false);
-      e.target.value = "";
+      input.value = "";
     }
   };
 
+  const removeImage = (
+    setter: React.Dispatch<React.SetStateAction<string[]>>,
+    index: number,
+  ) => setter((prev) => prev.filter((_, i) => i !== index));
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
     if (images.length === 0) {
       alert("Harap unggah minimal 1 foto utama.");
       return;
@@ -255,20 +368,17 @@ export default function NewCarPage() {
 
     setLoading(true);
     try {
-      const cleanTitle =
-        formData.title || `${formData.brand} ${formData.model}`.trim();
-      const slug = `${cleanTitle.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${Date.now()}`;
-
-      const finalDiscountCut =
+      const title = formData.title.trim() || formData.model.trim();
+      const discountPrice =
         discountType === "percentage"
-          ? Math.round((formData.price * discountPercent) / 100)
+          ? calculateDiscount(formData.price, discountPercent)
           : formData.discount_price;
 
       await createCar({
         ...formData,
-        title: cleanTitle,
-        discount_price: finalDiscountCut,
-        slug,
+        title,
+        discount_price: discountPrice,
+        slug: generateSlug(`${formData.brand} ${title}`),
         images,
         exterior_images: exteriorImages,
         interior_images: interiorImages,
@@ -277,75 +387,50 @@ export default function NewCarPage() {
       router.push("/admin/cars");
       router.refresh();
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : "Gagal menyimpan unit mobil.");
+      alert(getErrorMessage(err, "Gagal menyimpan unit mobil."));
     } finally {
       setLoading(false);
     }
   };
 
-  const finalNetPrice = Math.max(0, formData.price - formData.discount_price);
-
   return (
-    <main className="max-w-6xl mx-auto pb-16 space-y-6">
-      {/* Header */}
-      <header className="border-b border-neutral-200 pb-4">
-        <h1 className="text-2xl font-bold tracking-tight text-neutral-900">
+    <main className="mx-auto max-w-6xl space-y-6 pb-16">
+      <header className="border-b border-line pb-4">
+        <h1 className="text-2xl font-bold tracking-tight text-black">
           Tambah Mobil Baru
         </h1>
-        <p className="text-xs text-neutral-500 mt-1">
+        <p className="mt-1 text-xs text-muted">
           Lengkapi formulir di bawah ini untuk menambahkan unit mobil ke
           inventaris.
         </p>
       </header>
 
       <form onSubmit={handleSubmit} className="space-y-6">
-        {/* Identitas Unit */}
-        <section
-          aria-labelledby="identity-heading"
-          className="bg-white border border-neutral-200 rounded-lg p-5 sm:p-6 space-y-5 shadow-xs"
-        >
-          <header className="border-b border-neutral-100 pb-3">
-            <h2
-              id="identity-heading"
-              className="text-sm font-bold text-neutral-900 uppercase tracking-wider"
-            >
-              Judul & Identitas Mobil
-            </h2>
-            <p className="text-xs text-neutral-500 mt-0.5">
-              Informasi dasar merek, model, varian, dan judul katalog.
-            </p>
-          </header>
+        <section aria-labelledby="identity-heading" className={SECTION_CLASS}>
+          <SectionHeader
+            id="identity-heading"
+            title="Judul & Identitas Mobil"
+            description="Informasi dasar merek, model, varian, dan judul katalog."
+          />
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div>
-              <label
-                htmlFor="brand"
-                className="block text-xs font-semibold text-neutral-700 mb-1.5"
-              >
-                Merek / Brand *
-              </label>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <Field id="brand" label="Merek / Brand *">
               <select
                 id="brand"
                 name="brand"
                 value={formData.brand}
-                onChange={handleBrandChange}
-                className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-xs font-medium text-neutral-900 focus:border-neutral-900 focus:outline-none"
+                onChange={handleChange}
+                className={INPUT_CLASS}
               >
-                {BRANDS.map((brandName) => (
-                  <option key={brandName} value={brandName}>
-                    {brandName}
+                {BRANDS.map((brand) => (
+                  <option key={brand} value={brand}>
+                    {brand}
                   </option>
                 ))}
               </select>
-            </div>
+            </Field>
 
-            <div>
-              <label
-                htmlFor="model"
-                className="block text-xs font-semibold text-neutral-700 mb-1.5"
-              >
-                Model *
-              </label>
+            <Field id="model" label="Model *">
               <input
                 id="model"
                 type="text"
@@ -354,17 +439,11 @@ export default function NewCarPage() {
                 placeholder="Contoh: Civic / Serie 3"
                 value={formData.model}
                 onChange={handleChange}
-                className="w-full rounded-md border border-neutral-300 px-3 py-2 text-xs font-medium text-neutral-900 focus:border-neutral-900 focus:outline-none"
+                className={INPUT_CLASS}
               />
-            </div>
+            </Field>
 
-            <div>
-              <label
-                htmlFor="variant"
-                className="block text-xs font-semibold text-neutral-700 mb-1.5"
-              >
-                Varian
-              </label>
+            <Field id="variant" label="Varian">
               <input
                 id="variant"
                 type="text"
@@ -372,18 +451,12 @@ export default function NewCarPage() {
                 placeholder="Contoh: RS Turbo / M Sport"
                 value={formData.variant}
                 onChange={handleChange}
-                className="w-full rounded-md border border-neutral-300 px-3 py-2 text-xs font-medium text-neutral-900 focus:border-neutral-900 focus:outline-none"
+                className={INPUT_CLASS}
               />
-            </div>
+            </Field>
           </div>
 
-          <div>
-            <label
-              htmlFor="title"
-              className="block text-xs font-semibold text-neutral-700 mb-1.5"
-            >
-              Judul Tampilan Unit (Otomatis) *
-            </label>
+          <Field id="title" label="Judul Tampilan Unit (Otomatis) *">
             <input
               id="title"
               type="text"
@@ -391,124 +464,86 @@ export default function NewCarPage() {
               required
               value={formData.title}
               onChange={handleChange}
-              className="w-full rounded-md border border-neutral-300 px-3 py-2 text-xs font-semibold text-neutral-900 bg-neutral-50 focus:border-neutral-900 focus:outline-none"
+              className={`${INPUT_CLASS} bg-surface font-semibold`}
             />
-          </div>
+          </Field>
         </section>
 
-        {/* Spesifikasi & Harga */}
-        <section
-          aria-labelledby="specs-heading"
-          className="bg-white border border-neutral-200 rounded-lg p-5 sm:p-6 space-y-5 shadow-xs"
-        >
-          <header className="border-b border-neutral-100 pb-3">
-            <h2
-              id="specs-heading"
-              className="text-sm font-bold text-neutral-900 uppercase tracking-wider"
-            >
-              Spesifikasi & Harga
-            </h2>
-            <p className="text-xs text-neutral-500 mt-0.5">
-              Kondisi teknis, transmisi, harga OTR, dan skema diskon.
-            </p>
-          </header>
+        <section aria-labelledby="specs-heading" className={SECTION_CLASS}>
+          <SectionHeader
+            id="specs-heading"
+            title="Spesifikasi & Harga"
+            description="Kondisi teknis, transmisi, harga OTR, dan skema diskon."
+          />
 
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-            <div>
-              <label
-                htmlFor="condition"
-                className="block text-xs font-semibold text-neutral-700 mb-1.5"
-              >
-                Kondisi *
-              </label>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
+            <Field id="condition" label="Kondisi *">
               <select
                 id="condition"
                 name="condition"
                 value={formData.condition}
                 onChange={handleChange}
-                className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-xs font-medium text-neutral-900 focus:border-neutral-900 focus:outline-none"
+                className={INPUT_CLASS}
               >
-                {CONDITION_OPTIONS.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
+                {CONDITION_OPTIONS.map((option) => (
+                  <option key={option} value={option}>
+                    {option}
                   </option>
                 ))}
               </select>
-            </div>
+            </Field>
 
-            <div>
-              <label
-                htmlFor="transmission"
-                className="block text-xs font-semibold text-neutral-700 mb-1.5"
-              >
-                Transmisi *
-              </label>
+            <Field id="transmission" label="Transmisi *">
               <select
                 id="transmission"
                 name="transmission"
                 value={formData.transmission}
                 onChange={handleChange}
-                className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-xs font-medium text-neutral-900 focus:border-neutral-900 focus:outline-none"
+                className={INPUT_CLASS}
               >
-                {TRANSMISSION_OPTIONS.map((t) => (
-                  <option key={t} value={t}>
-                    {t}
+                {TRANSMISSION_OPTIONS.map((option) => (
+                  <option key={option} value={option}>
+                    {option}
                   </option>
                 ))}
               </select>
-            </div>
+            </Field>
 
-            <div>
-              <label
-                htmlFor="fuel_type"
-                className="block text-xs font-semibold text-neutral-700 mb-1.5"
-              >
-                Bahan Bakar *
-              </label>
+            <Field id="fuel_type" label="Bahan Bakar *">
               <select
                 id="fuel_type"
                 name="fuel_type"
                 value={formData.fuel_type}
                 onChange={handleChange}
-                className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-xs font-medium text-neutral-900 focus:border-neutral-900 focus:outline-none"
+                className={INPUT_CLASS}
               >
-                {FUEL_OPTIONS.map((f) => (
-                  <option key={f} value={f}>
-                    {f}
+                {FUEL_OPTIONS.map((option) => (
+                  <option key={option} value={option}>
+                    {FUEL_LABELS[option]}
                   </option>
                 ))}
               </select>
-            </div>
+            </Field>
 
-            <div>
-              <label
-                htmlFor="status"
-                className="block text-xs font-semibold text-neutral-700 mb-1.5"
-              >
-                Status *
-              </label>
+            <Field id="status" label="Status *">
               <select
                 id="status"
                 name="status"
                 value={formData.status}
                 onChange={handleChange}
-                className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-xs font-medium text-neutral-900 focus:border-neutral-900 focus:outline-none"
+                className={INPUT_CLASS}
               >
-                <option value="available">Tersedia (Available)</option>
-                <option value="reserved">Dipesan (Reserved)</option>
-                <option value="sold">Terjual (Sold)</option>
+                {STATUS_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
               </select>
-            </div>
+            </Field>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label
-                htmlFor="year"
-                className="block text-xs font-semibold text-neutral-700 mb-1.5"
-              >
-                Tahun *
-              </label>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <Field id="year" label="Tahun *">
               <input
                 id="year"
                 type="number"
@@ -516,38 +551,25 @@ export default function NewCarPage() {
                 required
                 value={formData.year || ""}
                 onChange={handleChange}
-                className="w-full rounded-md border border-neutral-300 px-3 py-2 text-xs font-medium text-neutral-900 focus:border-neutral-900 focus:outline-none"
+                className={INPUT_CLASS}
               />
-            </div>
+            </Field>
 
-            <div>
-              <label
-                htmlFor="mileage"
-                className="block text-xs font-semibold text-neutral-700 mb-1.5"
-              >
-                Kilometer (KM)
-              </label>
+            <Field id="mileage" label="Kilometer (KM)">
               <input
                 id="mileage"
                 type="number"
                 name="mileage"
                 value={formData.mileage || ""}
                 onChange={handleChange}
-                className="w-full rounded-md border border-neutral-300 px-3 py-2 text-xs font-medium text-neutral-900 focus:border-neutral-900 focus:outline-none"
+                className={INPUT_CLASS}
               />
-            </div>
+            </Field>
           </div>
 
-          {/* Skema Harga & Diskon */}
-          <div className="p-4 bg-neutral-50/80 rounded-md border border-neutral-200 space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label
-                  htmlFor="price"
-                  className="block text-xs font-semibold text-neutral-700 mb-1.5"
-                >
-                  Harga OTR (Rp) *
-                </label>
+          <div className="space-y-4 rounded-md border border-line bg-surface p-4">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <Field id="price" label="Harga OTR (Rp) *">
                 <input
                   id="price"
                   type="number"
@@ -556,23 +578,23 @@ export default function NewCarPage() {
                   placeholder="Contoh: 1000000000"
                   value={formData.price || ""}
                   onChange={handleChange}
-                  className="w-full rounded-md border border-neutral-300 px-3.5 py-2 text-sm font-bold text-neutral-900 focus:border-neutral-900 focus:outline-none bg-white"
+                  className={`${INPUT_CLASS} px-3.5 text-sm font-bold`}
                 />
-              </div>
+              </Field>
 
               <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <span className="block text-xs font-semibold text-neutral-700">
+                <div className="mb-1.5 flex items-center justify-between">
+                  <span className="block text-xs font-semibold text-slate-900">
                     Mode Diskon
                   </span>
-                  <div className="flex rounded border border-neutral-300 bg-white p-0.5">
+                  <div className="flex rounded border border-line bg-primary p-0.5">
                     <button
                       type="button"
                       onClick={() => handleDiscountTypeChange("percentage")}
-                      className={`px-2 py-0.5 text-[11px] font-medium rounded-xs flex items-center gap-1 transition-colors ${
+                      className={`${MODE_BUTTON_CLASS} ${
                         discountType === "percentage"
-                          ? "bg-neutral-900 text-white font-semibold"
-                          : "text-neutral-600 hover:text-neutral-900"
+                          ? "bg-secondary font-semibold text-primary"
+                          : "text-muted hover:text-slate-900"
                       }`}
                     >
                       <FontAwesomeIcon
@@ -584,10 +606,10 @@ export default function NewCarPage() {
                     <button
                       type="button"
                       onClick={() => handleDiscountTypeChange("fixed")}
-                      className={`px-2 py-0.5 text-[11px] font-medium rounded-xs flex items-center gap-1 transition-colors ${
+                      className={`${MODE_BUTTON_CLASS} ${
                         discountType === "fixed"
-                          ? "bg-neutral-900 text-white font-semibold"
-                          : "text-neutral-600 hover:text-neutral-900"
+                          ? "bg-secondary font-semibold text-primary"
+                          : "text-muted hover:text-slate-900"
                       }`}
                     >
                       <FontAwesomeIcon
@@ -607,55 +629,55 @@ export default function NewCarPage() {
                         min="0"
                         max="100"
                         placeholder="10"
+                        aria-label="Persentase diskon"
                         value={discountPercent || ""}
                         onChange={handleDiscountPercentChange}
-                        className="w-full rounded-md border border-neutral-300 px-3 py-2 pr-7 text-xs font-medium text-neutral-900 focus:border-neutral-900 focus:outline-none bg-white"
+                        className={`${INPUT_CLASS} pr-7`}
                       />
-                      <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-neutral-400">
+                      <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-muted">
                         %
                       </span>
                     </div>
-                    <div>
-                      <input
-                        type="text"
-                        readOnly
-                        value={`Rp ${(formData.discount_price || 0).toLocaleString("id-ID")}`}
-                        className="w-full rounded-md border border-neutral-200 px-3 py-2 text-xs font-medium text-neutral-500 bg-neutral-100 cursor-not-allowed"
-                      />
-                    </div>
+                    <input
+                      type="text"
+                      readOnly
+                      aria-label="Nominal diskon"
+                      value={formatRupiah(formData.discount_price || 0)}
+                      className={`${INPUT_CLASS} cursor-not-allowed bg-surface text-muted`}
+                    />
                   </div>
                 ) : (
                   <input
                     type="number"
                     name="discount_price"
+                    aria-label="Nominal diskon"
                     placeholder="Masukkan nominal rupiah potongan..."
                     value={formData.discount_price || ""}
                     onChange={handleChange}
-                    className="w-full rounded-md border border-neutral-300 px-3 py-2 text-xs font-medium text-neutral-900 focus:border-neutral-900 focus:outline-none bg-white"
+                    className={INPUT_CLASS}
                   />
                 )}
               </div>
             </div>
 
-            {/* Ringkasan Kalkulasi */}
             {formData.price > 0 && (
-              <div className="pt-3 border-t border-neutral-200 flex flex-wrap justify-between items-center text-xs gap-2">
-                <span className="font-medium text-neutral-600">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-xs">
+                <span className="font-medium text-muted">
                   Kalkulasi Harga Bersih:
                 </span>
                 <div className="flex items-baseline gap-2">
                   {formData.discount_price > 0 && (
-                    <span className="text-xs text-neutral-400 line-through">
-                      Rp {formData.price.toLocaleString("id-ID")}
+                    <span className="text-xs text-muted line-through">
+                      {formatRupiah(formData.price)}
                     </span>
                   )}
-                  <span className="text-base font-bold text-red-600">
-                    Rp {finalNetPrice.toLocaleString("id-ID")}
+                  <span className="text-base font-bold text-slate-900">
+                    {formatRupiah(finalNetPrice)}
                   </span>
                   {formData.discount_price > 0 && (
-                    <span className="text-[10px] font-semibold bg-red-50 text-red-600 border border-red-200 px-1.5 py-0.5 rounded-xs">
-                      Hemat {discountPercent}% (Rp{" "}
-                      {formData.discount_price.toLocaleString("id-ID")})
+                    <span className="rounded-xs border border-second/30 bg-second/10 px-1.5 py-0.5 text-[10px] font-semibold text-second">
+                      Hemat {discountPercent}% (
+                      {formatRupiah(formData.discount_price)})
                     </span>
                   )}
                 </div>
@@ -663,13 +685,7 @@ export default function NewCarPage() {
             )}
           </div>
 
-          <div>
-            <label
-              htmlFor="description"
-              className="block text-xs font-semibold text-neutral-700 mb-1.5"
-            >
-              Deskripsi Unit
-            </label>
+          <Field id="description" label="Deskripsi Unit">
             <textarea
               id="description"
               name="description"
@@ -677,189 +693,65 @@ export default function NewCarPage() {
               placeholder="Jelaskan kondisi unit, fitur unggulan, garansi, atau catatan penting..."
               value={formData.description}
               onChange={handleChange}
-              className="w-full rounded-md border border-neutral-300 p-3 text-xs font-normal text-neutral-900 focus:border-neutral-900 focus:outline-none"
+              className={`${INPUT_CLASS} p-3 font-normal`}
             />
-          </div>
+          </Field>
         </section>
 
-        {/* Galeri Foto */}
-        <section
-          aria-labelledby="gallery-heading"
-          className="bg-white border border-neutral-200 rounded-lg p-5 sm:p-6 space-y-5 shadow-xs"
-        >
-          <header className="border-b border-neutral-100 pb-3">
-            <h2
-              id="gallery-heading"
-              className="text-sm font-bold text-neutral-900 uppercase tracking-wider"
-            >
-              Galeri Foto Kategori
-            </h2>
-            <p className="text-xs text-neutral-500 mt-0.5">
-              Unggah foto kendaraan sesuai dengan bagian-bagiannya.
-            </p>
-          </header>
+        <section aria-labelledby="gallery-heading" className={SECTION_CLASS}>
+          <SectionHeader
+            id="gallery-heading"
+            title="Galeri Foto Kategori"
+            description="Unggah foto kendaraan sesuai dengan bagian-bagiannya."
+          />
 
-          {/* Foto Utama */}
-          <div className="space-y-2">
-            <label className="block text-xs font-semibold text-neutral-700">
-              1. Foto Utama / Cover * (Wajib minimal 1 foto)
-            </label>
-            <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-              {images.map((url, idx) => (
-                <div
-                  key={idx}
-                  className="relative aspect-4/3 rounded-md overflow-hidden border border-neutral-200 group"
-                >
-                  <img
-                    src={url}
-                    alt="Foto Utama"
-                    className="w-full h-full object-cover"
-                  />
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setImages((prev) => prev.filter((_, i) => i !== idx))
-                    }
-                    className="absolute top-1 right-1 bg-neutral-900/80 hover:bg-red-600 text-white p-1 rounded-full text-xs transition-colors"
-                  >
-                    <FontAwesomeIcon icon={faXmark} className="h-3 w-3" />
-                  </button>
-                </div>
-              ))}
-              <label className="border-2 border-dashed border-neutral-300 hover:border-neutral-900 rounded-md aspect-4/3 flex flex-col items-center justify-center cursor-pointer transition-colors bg-neutral-50/50">
-                <FontAwesomeIcon
-                  icon={faCloudArrowUp}
-                  className="h-5 w-5 text-neutral-400"
-                />
-                <span className="text-[11px] font-semibold text-neutral-700 mt-1">
-                  Upload Utama
-                </span>
-                <input
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  onChange={(e) => handleImageUpload(e, "main")}
-                  className="hidden"
-                />
-              </label>
-            </div>
-          </div>
+          <GalleryField
+            label="1. Foto Utama / Cover * (Wajib minimal 1 foto)"
+            uploadLabel="Upload Utama"
+            alt="Foto Utama"
+            images={images}
+            onUpload={(e) => handleImageUpload(e, "main")}
+            onRemove={(index) => removeImage(setImages, index)}
+          />
 
-          {/* Foto Eksterior */}
-          <div className="space-y-2 pt-3 border-t border-neutral-100">
-            <label className="block text-xs font-semibold text-neutral-700">
-              2. Foto Eksterior
-            </label>
-            <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-              {exteriorImages.map((url, idx) => (
-                <div
-                  key={idx}
-                  className="relative aspect-4/3 rounded-md overflow-hidden border border-neutral-200"
-                >
-                  <img
-                    src={url}
-                    alt="Foto Eksterior"
-                    className="w-full h-full object-cover"
-                  />
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setExteriorImages((prev) =>
-                        prev.filter((_, i) => i !== idx),
-                      )
-                    }
-                    className="absolute top-1 right-1 bg-neutral-900/80 hover:bg-red-600 text-white p-1 rounded-full text-xs transition-colors"
-                  >
-                    <FontAwesomeIcon icon={faXmark} className="h-3 w-3" />
-                  </button>
-                </div>
-              ))}
-              <label className="border-2 border-dashed border-neutral-300 hover:border-neutral-900 rounded-md aspect-4/3 flex flex-col items-center justify-center cursor-pointer transition-colors bg-neutral-50/50">
-                <FontAwesomeIcon
-                  icon={faCloudArrowUp}
-                  className="h-5 w-5 text-neutral-400"
-                />
-                <span className="text-[11px] font-semibold text-neutral-700 mt-1">
-                  Upload Eksterior
-                </span>
-                <input
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  onChange={(e) => handleImageUpload(e, "exterior")}
-                  className="hidden"
-                />
-              </label>
-            </div>
-          </div>
+          <GalleryField
+            label="2. Foto Eksterior"
+            uploadLabel="Upload Eksterior"
+            alt="Foto Eksterior"
+            images={exteriorImages}
+            withDivider
+            onUpload={(e) => handleImageUpload(e, "exterior")}
+            onRemove={(index) => removeImage(setExteriorImages, index)}
+          />
 
-          {/* Foto Interior */}
-          <div className="space-y-2 pt-3 border-t border-neutral-100">
-            <label className="block text-xs font-semibold text-neutral-700">
-              3. Foto Interior
-            </label>
-            <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-              {interiorImages.map((url, idx) => (
-                <div
-                  key={idx}
-                  className="relative aspect-4/3 rounded-md overflow-hidden border border-neutral-200"
-                >
-                  <img
-                    src={url}
-                    alt="Foto Interior"
-                    className="w-full h-full object-cover"
-                  />
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setInteriorImages((prev) =>
-                        prev.filter((_, i) => i !== idx),
-                      )
-                    }
-                    className="absolute top-1 right-1 bg-neutral-900/80 hover:bg-red-600 text-white p-1 rounded-full text-xs transition-colors"
-                  >
-                    <FontAwesomeIcon icon={faXmark} className="h-3 w-3" />
-                  </button>
-                </div>
-              ))}
-              <label className="border-2 border-dashed border-neutral-300 hover:border-neutral-900 rounded-md aspect-4/3 flex flex-col items-center justify-center cursor-pointer transition-colors bg-neutral-50/50">
-                <FontAwesomeIcon
-                  icon={faCloudArrowUp}
-                  className="h-5 w-5 text-neutral-400"
-                />
-                <span className="text-[11px] font-semibold text-neutral-700 mt-1">
-                  Upload Interior
-                </span>
-                <input
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  onChange={(e) => handleImageUpload(e, "interior")}
-                  className="hidden"
-                />
-              </label>
-            </div>
-          </div>
+          <GalleryField
+            label="3. Foto Interior"
+            uploadLabel="Upload Interior"
+            alt="Foto Interior"
+            images={interiorImages}
+            withDivider
+            onUpload={(e) => handleImageUpload(e, "interior")}
+            onRemove={(index) => removeImage(setInteriorImages, index)}
+          />
         </section>
 
-        {/* Footer Tombol Aksi */}
-        <footer className="flex justify-end gap-3 pt-4 border-t border-neutral-200">
+        <footer className="flex justify-end gap-3 border-t border-line pt-4">
           <Link
             href="/admin/cars"
-            className="rounded-md border border-neutral-300 px-5 py-2 text-xs font-semibold text-neutral-700 hover:bg-neutral-100 transition-colors"
+            className="rounded-md border border-line bg-primary px-5 py-2 text-xs font-semibold text-slate-900 transition-colors hover:border-secondary"
           >
             Batal
           </Link>
           <button
             type="submit"
             disabled={loading || uploading}
-            className="inline-flex items-center gap-2 rounded-md bg-neutral-900 px-6 py-2 text-xs font-semibold text-white hover:bg-neutral-800 disabled:opacity-50 transition-colors cursor-pointer"
+            className="inline-flex cursor-pointer items-center gap-2 rounded-md bg-accent px-6 py-2 text-xs font-bold text-slate-900 transition-colors hover:bg-accent-dark disabled:cursor-not-allowed disabled:opacity-50"
           >
             {loading || uploading ? (
               <>
                 <FontAwesomeIcon
                   icon={faSpinner}
-                  className="animate-spin h-3.5 w-3.5"
+                  className="h-3.5 w-3.5 animate-spin"
                 />
                 <span>Memproses...</span>
               </>

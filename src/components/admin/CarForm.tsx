@@ -15,6 +15,8 @@ import {
 } from "@/types/cars";
 import { createCar, updateCar } from "@/lib/actions/car";
 import { createClient } from "@/lib/supabase/client";
+import FontAwesomeIcon from "@/components/common/FontAwesomeIcon";
+import { faCloudArrowUp } from "@fortawesome/free-solid-svg-icons";
 
 const BRANDS = [
   "BMW",
@@ -42,118 +44,199 @@ const BRANDS = [
   "Mitsubishi",
 ] as const;
 
+const CONDITION_VALUES: ConditionType[] = ["New", "Used", "Exclusive"];
+
+const STATUS_OPTIONS: { value: CarStatus; label: string }[] = [
+  { value: "available", label: "Tersedia (Available)" },
+  { value: "sold", label: "Terjual (Sold)" },
+];
+
+const INPUT_CLASS =
+  "w-full rounded-md border border-line bg-primary px-3.5 py-2.5 text-sm font-medium text-neutral-900 placeholder:font-normal placeholder:text-muted focus:border-secondary focus:outline-none focus:ring-2 focus:ring-secondary/15";
+
+const LABEL_CLASS = "mb-1.5 block text-xs font-semibold text-neutral-900";
+
+const MODE_BUTTON_CLASS =
+  "rounded px-3 py-1 text-xs font-semibold transition-colors";
+
+type ImageCategory = "images" | "exterior_images" | "interior_images";
+type DiscountMode = "fixed" | "percentage";
+
 interface CarFormProps {
   initialData?: Car | null;
 }
 
-type ImageCategory = "images" | "exterior_images" | "interior_images";
+const clampPercent = (value: number) => Math.min(100, Math.max(0, value));
 
-function generateSlug(text: string): string {
-  return text
+const calculateCut = (price: number, percent: number) =>
+  Math.round((price * percent) / 100);
+
+const calculatePercent = (price: number, cut: number) =>
+  price && cut ? clampPercent(Math.round((cut / price) * 100)) : 0;
+
+const normalizeInitialDiscount = (price: number, discount: number) => {
+  if (!discount || discount <= 0) return 0;
+  return discount <= 100 && price > 0 ? calculateCut(price, discount) : discount;
+};
+
+const formatRupiah = (value: number) => `Rp ${value.toLocaleString("id-ID")}`;
+
+const generateTitle = (model: string, variant: string) =>
+  `${model} ${variant}`.replace(/\s+/g, " ").trim();
+
+const generateSlug = (text: string) =>
+  text
     .toLowerCase()
     .trim()
     .replace(/[^\w\s-]/g, "")
     .replace(/[\s_-]+/g, "-")
     .replace(/^-+|-+$/g, "");
+
+const getErrorMessage = (error: unknown, fallback: string) =>
+  error instanceof Error ? error.message : fallback;
+
+const getInitialImages = (car?: Car | null) => {
+  if (car?.images && car.images.length > 0) return car.images;
+  return car?.image_url ? [car.image_url] : [];
+};
+
+interface FieldProps {
+  label: string;
+  className?: string;
+  children: React.ReactNode;
 }
 
-function normalizeInitialDiscount(price: number, discount: number): number {
-  if (!discount || discount <= 0) return 0;
-  if (discount <= 100 && price > 0) {
-    return Math.round((price * discount) / 100);
-  }
-  return discount;
+function Field({ label, className, children }: FieldProps) {
+  return (
+    <label className={className}>
+      <span className={LABEL_CLASS}>{label}</span>
+      {children}
+    </label>
+  );
 }
 
-function calculatePercent(price: number, discountCut: number): number {
-  if (!price || !discountCut) return 0;
-  return Math.min(100, Math.max(0, Math.round((discountCut / price) * 100)));
+interface FormSectionProps {
+  title: string;
+  description: string;
+  children: React.ReactNode;
+}
+
+function FormSection({ title, description, children }: FormSectionProps) {
+  return (
+    <section className="space-y-5 rounded-lg border border-line bg-primary p-5 shadow-xs sm:p-6">
+      <header className="border-l-4 border-accent pl-3">
+        <h2 className="text-sm font-bold text-neutral-900">{title}</h2>
+        <p className="mt-0.5 text-xs text-muted">{description}</p>
+      </header>
+      {children}
+    </section>
+  );
+}
+
+interface ImageUploaderProps {
+  title: string;
+  description: string;
+  images: string[];
+  isUploading: boolean;
+  isDisabled: boolean;
+  onUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  onRemove: (index: number) => void;
+}
+
+function ImageUploader({
+  title,
+  description,
+  images,
+  isUploading,
+  isDisabled,
+  onUpload,
+  onRemove,
+}: ImageUploaderProps) {
+  return (
+    <div className="space-y-3 rounded-md border border-line bg-surface p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 className="text-xs font-bold text-neutral-900">
+            {title} <span className="font-semibold text-muted">({images.length})</span>
+          </h3>
+          <p className="text-[11px] text-muted">{description}</p>
+        </div>
+
+        <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-line bg-primary px-3.5 py-1.5 text-xs font-semibold text-neutral-900 transition-colors hover:border-secondary has-disabled:cursor-not-allowed has-disabled:opacity-50">
+          <FontAwesomeIcon icon={faCloudArrowUp} className="h-3.5 w-3.5 text-secondary" />
+          {isUploading ? "Mengunggah..." : "Unggah Foto"}
+          <input
+            type="file"
+            accept="image/*"
+            multiple
+            disabled={isDisabled}
+            onChange={onUpload}
+            className="hidden"
+          />
+        </label>
+      </div>
+
+      {images.length > 0 ? (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+          {images.map((url, index) => (
+            <figure
+              key={url}
+              className="relative aspect-4/3 overflow-hidden rounded-md border border-line bg-primary"
+            >
+              <Image
+                src={url}
+                alt={`${title} ${index + 1}`}
+                fill
+                sizes="(max-width: 640px) 50vw, 20vw"
+                className="object-cover"
+              />
+              <button
+                type="button"
+                onClick={() => onRemove(index)}
+                className="absolute right-1.5 top-1.5 rounded bg-primary/95 px-2 py-1 text-[11px] font-semibold text-neutral-900 shadow-xs transition-colors hover:text-second"
+              >
+                Hapus
+              </button>
+            </figure>
+          ))}
+        </div>
+      ) : (
+        <p className="rounded-md border border-dashed border-line bg-primary py-6 text-center text-xs text-muted">
+          Belum ada foto dalam kategori ini.
+        </p>
+      )}
+    </div>
+  );
 }
 
 export default function CarForm({ initialData }: CarFormProps) {
   const router = useRouter();
   const supabase = createClient();
 
-  const [loading, setLoading] = useState<boolean>(false);
+  const [loading, setLoading] = useState(false);
   const [uploadingCategory, setUploadingCategory] =
     useState<ImageCategory | null>(null);
-  const [errorMsg, setErrorMsg] = useState<string>("");
+  const [errorMsg, setErrorMsg] = useState("");
 
-  const [discountMode, setDiscountMode] = useState<"fixed" | "percentage">(
-    "percentage",
+  const [brand, setBrand] = useState<string>(initialData?.brand || BRANDS[0]);
+  const [model, setModel] = useState(initialData?.model || "");
+  const [variant, setVariant] = useState(initialData?.variant || "");
+  const [title, setTitle] = useState(initialData?.title || "");
+
+  const initialPrice = initialData?.price || 0;
+  const initialCut = normalizeInitialDiscount(
+    initialPrice,
+    initialData?.discount_price || 0,
   );
 
-  const [priceValue, setPriceValue] = useState<number>(
-    () => initialData?.price || 0,
-  );
-  const [discountPriceValue, setDiscountPriceValue] = useState<number>(() => {
-    const p = initialData?.price || 0;
-    const dp = initialData?.discount_price || 0;
-    return normalizeInitialDiscount(p, dp);
-  });
-
-  const [discountPercentValue, setDiscountPercentValue] = useState<number>(
-    () => {
-      const p = initialData?.price || 0;
-      const dp = initialData?.discount_price || 0;
-      const normalizedCut = normalizeInitialDiscount(p, dp);
-      return calculatePercent(p, normalizedCut);
-    },
+  const [discountMode, setDiscountMode] = useState<DiscountMode>("percentage");
+  const [priceValue, setPriceValue] = useState(initialPrice);
+  const [discountPriceValue, setDiscountPriceValue] = useState(initialCut);
+  const [discountPercentValue, setDiscountPercentValue] = useState(
+    calculatePercent(initialPrice, initialCut),
   );
 
-  // Handler Perubahan Harga OTR
-  const handlePriceChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const newPrice = Number(e.target.value) || 0;
-    setPriceValue(newPrice);
-
-    if (discountMode === "percentage") {
-      const calculatedCut = Math.round((newPrice * discountPercentValue) / 100);
-      setDiscountPriceValue(calculatedCut);
-    } else {
-      setDiscountPercentValue(calculatePercent(newPrice, discountPriceValue));
-    }
-  };
-
-  // Handler Perubahan Persentase Diskon (%)
-  const handlePercentChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const raw = e.target.value === "" ? 0 : Number(e.target.value);
-    const percent = Math.min(100, Math.max(0, raw));
-    setDiscountPercentValue(percent);
-
-    const calculatedCut = Math.round((priceValue * percent) / 100);
-    setDiscountPriceValue(calculatedCut);
-  };
-
-  // Handler Perubahan Nominal Potongan (Rp)
-  const handleFixedDiscountChange = (
-    e: React.ChangeEvent<HTMLInputElement>,
-  ) => {
-    const cutAmount = e.target.value === "" ? 0 : Number(e.target.value);
-    setDiscountPriceValue(cutAmount);
-    setDiscountPercentValue(calculatePercent(priceValue, cutAmount));
-  };
-
-  // Handler Ganti Mode (% / Rp)
-  const handleModeChange = (mode: "fixed" | "percentage") => {
-    setDiscountMode(mode);
-    if (mode === "percentage") {
-      const calculatedCut = Math.round(
-        (priceValue * discountPercentValue) / 100,
-      );
-      setDiscountPriceValue(calculatedCut);
-    } else {
-      setDiscountPercentValue(calculatePercent(priceValue, discountPriceValue));
-    }
-  };
-
-  // State Foto Galeri
-  const [images, setImages] = useState<string[]>(
-    initialData?.images && initialData.images.length > 0
-      ? initialData.images
-      : initialData?.image_url
-        ? [initialData.image_url]
-        : [],
-  );
+  const [images, setImages] = useState<string[]>(getInitialImages(initialData));
   const [exteriorImages, setExteriorImages] = useState<string[]>(
     initialData?.exterior_images || [],
   );
@@ -161,129 +244,161 @@ export default function CarForm({ initialData }: CarFormProps) {
     initialData?.interior_images || [],
   );
 
-  const getCategorySetter = (category: ImageCategory) => {
-    switch (category) {
-      case "exterior_images":
-        return setExteriorImages;
-      case "interior_images":
-        return setInteriorImages;
-      default:
-        return setImages;
-    }
+  const imageState: Record<
+    ImageCategory,
+    [string[], React.Dispatch<React.SetStateAction<string[]>>]
+  > = {
+    images: [images, setImages],
+    exterior_images: [exteriorImages, setExteriorImages],
+    interior_images: [interiorImages, setInteriorImages],
   };
 
-  const getCategoryList = (category: ImageCategory) => {
-    switch (category) {
-      case "exterior_images":
-        return exteriorImages;
-      case "interior_images":
-        return interiorImages;
-      default:
-        return images;
+  const coverImage = images[0] || exteriorImages[0] || interiorImages[0] || "";
+  const finalNetPrice = Math.max(0, priceValue - discountPriceValue);
+  const isBusy = loading || uploadingCategory !== null;
+
+  const handleModelChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setModel(e.target.value);
+    setTitle(generateTitle(e.target.value, variant));
+  };
+
+  const handleVariantChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setVariant(e.target.value);
+    setTitle(generateTitle(model, e.target.value));
+  };
+
+  const handlePriceChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const newPrice = Number(e.target.value) || 0;
+    setPriceValue(newPrice);
+
+    if (discountMode === "percentage") {
+      setDiscountPriceValue(calculateCut(newPrice, discountPercentValue));
+      return;
     }
+
+    setDiscountPercentValue(calculatePercent(newPrice, discountPriceValue));
+  };
+
+  const handlePercentChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const percent = clampPercent(
+      e.target.value === "" ? 0 : Number(e.target.value),
+    );
+    setDiscountPercentValue(percent);
+    setDiscountPriceValue(calculateCut(priceValue, percent));
+  };
+
+  const handleFixedDiscountChange = (
+    e: React.ChangeEvent<HTMLInputElement>,
+  ) => {
+    const cut = e.target.value === "" ? 0 : Number(e.target.value);
+    setDiscountPriceValue(cut);
+    setDiscountPercentValue(calculatePercent(priceValue, cut));
+  };
+
+  const handleModeChange = (mode: DiscountMode) => {
+    setDiscountMode(mode);
+
+    if (mode === "percentage") {
+      setDiscountPriceValue(calculateCut(priceValue, discountPercentValue));
+      return;
+    }
+
+    setDiscountPercentValue(calculatePercent(priceValue, discountPriceValue));
+  };
+
+  const uploadFile = async (file: File) => {
+    const extension = file.name.split(".").pop();
+    const uniqueId =
+      typeof window !== "undefined" && window.crypto?.randomUUID
+        ? window.crypto.randomUUID()
+        : `${file.name.replace(/[^a-zA-Z0-9]/g, "")}-${file.size}`;
+    const filePath = `cars/${uniqueId}.${extension}`;
+
+    const { error } = await supabase.storage
+      .from("car-images")
+      .upload(filePath, file);
+
+    if (error) throw new Error(`Upload gagal: ${error.message}`);
+
+    return supabase.storage.from("car-images").getPublicUrl(filePath).data
+      .publicUrl;
   };
 
   const handleFileUpload = async (
     e: React.ChangeEvent<HTMLInputElement>,
     category: ImageCategory,
   ) => {
-    const files = e.target.files;
+    const input = e.target;
+    const files = input.files;
     if (!files || files.length === 0) return;
 
     setUploadingCategory(category);
     setErrorMsg("");
 
-    const setList = getCategorySetter(category);
-
     try {
-      const uploadedUrls: string[] = [];
-      const fileList = Array.from(files);
-
-      for (const file of fileList) {
-        const fileExt = file.name.split(".").pop();
-        const uniqueId =
-          typeof window !== "undefined" && window.crypto?.randomUUID
-            ? window.crypto.randomUUID()
-            : `${file.name.replace(/[^a-zA-Z0-9]/g, "")}-${file.size}`;
-
-        const fileName = `${uniqueId}.${fileExt}`;
-        const filePath = `cars/${fileName}`;
-
-        const { error: uploadError } = await supabase.storage
-          .from("car-images")
-          .upload(filePath, file);
-
-        if (uploadError)
-          throw new Error(`Upload gagal: ${uploadError.message}`);
-
-        const { data: publicUrlData } = supabase.storage
-          .from("car-images")
-          .getPublicUrl(filePath);
-
-        uploadedUrls.push(publicUrlData.publicUrl);
+      const urls: string[] = [];
+      for (const file of Array.from(files)) {
+        urls.push(await uploadFile(file));
       }
-
-      setList((prev) => [...prev, ...uploadedUrls]);
+      imageState[category][1]((prev) => [...prev, ...urls]);
     } catch (err: unknown) {
-      setErrorMsg(
-        err instanceof Error ? err.message : "Gagal mengunggah foto.",
-      );
+      setErrorMsg(getErrorMessage(err, "Gagal mengunggah foto."));
     } finally {
       setUploadingCategory(null);
-      e.target.value = "";
+      input.value = "";
     }
   };
 
   const handleRemoveImage = (category: ImageCategory, index: number) => {
-    const setList = getCategorySetter(category);
-    setList((prev) => prev.filter((_, i) => i !== index));
+    imageState[category][1]((prev) => prev.filter((_, i) => i !== index));
   };
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+
+    if (images.length === 0) {
+      setErrorMsg("Harap unggah minimal 1 foto utama.");
+      return;
+    }
+
     setLoading(true);
     setErrorMsg("");
 
     const formData = new FormData(e.currentTarget);
-    const brand = (formData.get("brand") as string) || "";
-    const model = (formData.get("model") as string) || "";
-    const variant = (formData.get("variant") as string) || "";
-    const inputTitle =
-      (formData.get("title") as string) ||
-      `${brand} ${model} ${variant}`.trim();
-
+    const finalTitle = title.trim() || model.trim();
     const inputSlug = (formData.get("slug") as string)?.trim();
-    const finalSlug =
+
+    const slug =
       inputSlug ||
       initialData?.slug ||
-      generateSlug(inputTitle) ||
+      generateSlug(`${brand} ${finalTitle}`) ||
       `car-${Date.now()}`;
 
-    const finalDiscountCut =
+    const discountCut =
       discountMode === "percentage"
-        ? Math.round((priceValue * discountPercentValue) / 100)
+        ? calculateCut(priceValue, discountPercentValue)
         : discountPriceValue;
 
     const payload = {
-      title: inputTitle,
-      slug: finalSlug,
+      title: finalTitle,
+      slug,
       brand,
       model,
       variant,
       year: Number(formData.get("year")),
       mileage: Number(formData.get("mileage")) || 0,
       price: priceValue,
-      discount_price: finalDiscountCut,
+      discount_price: discountCut,
       condition: ((formData.get("condition") as string) ||
         "New") as ConditionType,
       transmission: formData.get("transmission") as TransmissionType,
       fuel_type: formData.get("fuel_type") as FuelType,
       description: (formData.get("description") as string) || "",
       status: (formData.get("status") as CarStatus) || "available",
-      images: images,
+      images,
       exterior_images: exteriorImages,
       interior_images: interiorImages,
-      image_url: images[0] || exteriorImages[0] || interiorImages[0] || "",
+      image_url: coverImage,
     };
 
     try {
@@ -295,316 +410,225 @@ export default function CarForm({ initialData }: CarFormProps) {
       router.push("/admin/cars");
       router.refresh();
     } catch (err: unknown) {
-      setErrorMsg(err instanceof Error ? err.message : "Gagal menyimpan data.");
+      setErrorMsg(getErrorMessage(err, "Gagal menyimpan data."));
       setLoading(false);
     }
   };
 
-  const renderImageUploader = (
+  const renderUploader = (
     category: ImageCategory,
     title: string,
     description: string,
-  ) => {
-    const currentList = getCategoryList(category);
-    const isUploading = uploadingCategory === category;
-
-    return (
-      <section className="space-y-3 rounded-md border border-neutral-200 bg-neutral-50/70 p-4">
-        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200 pb-3">
-          <div>
-            <h3 className="text-xs font-black uppercase tracking-wider text-neutral-900">
-              {title}{" "}
-              <span className="text-neutral-500 font-bold">
-                ({currentList.length})
-              </span>
-            </h3>
-            <p className="text-[11px] text-neutral-500 font-medium">
-              {description}
-            </p>
-          </div>
-
-          <label className="cursor-pointer rounded-md bg-neutral-950 px-3.5 py-1.5 text-xs font-bold text-white transition-colors hover:bg-neutral-800">
-            {isUploading ? "MENGUNGGAH..." : "+ UNGGAH FOTO"}
-            <input
-              type="file"
-              accept="image/*"
-              multiple
-              disabled={uploadingCategory !== null}
-              onChange={(e) => handleFileUpload(e, category)}
-              className="hidden"
-            />
-          </label>
-        </header>
-
-        {currentList.length > 0 ? (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5 pt-1">
-            {currentList.map((url, idx) => (
-              <figure
-                key={`${category}-${idx}`}
-                className="group relative aspect-4/3 rounded-md border border-neutral-200 bg-white overflow-hidden"
-              >
-                <Image
-                  src={url}
-                  alt={`${title} ${idx + 1}`}
-                  fill
-                  sizes="(max-width: 640px) 50vw, 25vw"
-                  className="object-cover transition-transform duration-300 group-hover:scale-105"
-                />
-                <button
-                  type="button"
-                  onClick={() => handleRemoveImage(category, idx)}
-                  className="absolute top-2 right-2 rounded bg-neutral-950/90 hover:bg-red-600 px-2 py-1 text-[10px] font-bold text-white uppercase tracking-wider transition-colors"
-                >
-                  Hapus
-                </button>
-              </figure>
-            ))}
-          </div>
-        ) : (
-          <p className="py-2 text-center text-xs italic text-neutral-400 font-medium">
-            Belum ada foto dalam kategori ini.
-          </p>
-        )}
-      </section>
-    );
-  };
-
-  const finalNetPrice = Math.max(0, priceValue - discountPriceValue);
+  ) => (
+    <ImageUploader
+      title={title}
+      description={description}
+      images={imageState[category][0]}
+      isUploading={uploadingCategory === category}
+      isDisabled={uploadingCategory !== null}
+      onUpload={(e) => handleFileUpload(e, category)}
+      onRemove={(index) => handleRemoveImage(category, index)}
+    />
+  );
 
   return (
     <form
       onSubmit={handleSubmit}
-      className="max-w-4xl rounded-md border border-neutral-200 bg-white p-6 space-y-8 shadow-xs"
+      className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]"
     >
-      {errorMsg && (
-        <div
-          role="alert"
-          className="rounded-md border border-red-300 bg-red-50 p-3.5 text-xs text-red-700 font-bold uppercase tracking-wide"
+      <div className="space-y-6">
+        <FormSection
+          title="Galeri Foto Kendaraan"
+          description="Minimal 1 foto utama. Foto pertama dipakai sebagai cover di katalog."
         >
-          {errorMsg}
-        </div>
-      )}
+          {renderUploader(
+            "images",
+            "Foto Utama / Cover *",
+            "Tampilan utama di kartu dan katalog mobil.",
+          )}
+          {renderUploader(
+            "exterior_images",
+            "Galeri Eksterior",
+            "Bodi luar, velg, lampu, dan tampak samping atau belakang.",
+          )}
+          {renderUploader(
+            "interior_images",
+            "Galeri Interior",
+            "Kemudi, dasbor, jok, bagasi, dan fitur kabin.",
+          )}
+        </FormSection>
 
-      {/* galeri foto --- */}
-      <fieldset className="space-y-4">
-        <legend className="text-base font-black uppercase tracking-tight text-neutral-950 border-b border-neutral-200 pb-2 w-full">
-          Galeri Foto Kendaraan
-        </legend>
+        <FormSection
+          title="Identitas Unit"
+          description="Merek, model, varian, dan judul yang tampil di katalog."
+        >
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <Field label="Merek / Brand *">
+              <select
+                name="brand"
+                value={brand}
+                onChange={(e) => setBrand(e.target.value)}
+                required
+                className={INPUT_CLASS}
+              >
+                {BRANDS.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </Field>
 
-        {renderImageUploader(
-          "images",
-          "1. Foto Utama / Cover",
-          "Tampilan utama di kartu dan katalog mobil.",
-        )}
+            <Field label="Model *">
+              <input
+                name="model"
+                value={model}
+                onChange={handleModelChange}
+                required
+                placeholder="Civic"
+                className={INPUT_CLASS}
+              />
+            </Field>
 
-        {renderImageUploader(
-          "exterior_images",
-          "2. Galeri Eksterior",
-          "Foto bodi luar, velg, lampu, dan tampak samping/belakang.",
-        )}
-
-        {renderImageUploader(
-          "interior_images",
-          "3. Galeri Interior",
-          "Foto kemudi, dasbor, jok, bagasi, dan fitur kabin.",
-        )}
-      </fieldset>
-
-      {/* --- identitas unit --- */}
-      <fieldset className="space-y-4">
-        <legend className="text-base font-black uppercase tracking-tight text-neutral-950 border-b border-neutral-200 pb-2 w-full">
-          Identitas Unit Mobil
-        </legend>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1.5">
-              Judul Tampilan Mobil
-            </label>
-            <input
-              name="title"
-              defaultValue={initialData?.title || ""}
-              placeholder="Contoh: Honda Civic RS 1.5 Turbo"
-              className="w-full rounded-md border border-neutral-300 px-3.5 py-2 text-xs font-bold focus:border-neutral-950 focus:outline-none"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1.5">
-              Slug URL Custom (Opsional)
-            </label>
-            <input
-              name="slug"
-              defaultValue={initialData?.slug || ""}
-              placeholder="honda-civic-rs-turbo"
-              className="w-full rounded-md border border-neutral-300 px-3.5 py-2 text-xs font-bold focus:border-neutral-950 focus:outline-none bg-neutral-50"
-            />
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1.5">
-              Merek / Brand *
-            </label>
-            {/* dropdown select brands */}
-            <select
-              name="brand"
-              defaultValue={initialData?.brand || BRANDS[0]}
-              required
-              className="w-full rounded-md border border-neutral-300 bg-white px-3.5 py-2 text-xs font-bold focus:border-neutral-950 focus:outline-none"
-            >
-              {BRANDS.map((brandName) => (
-                <option key={brandName} value={brandName}>
-                  {brandName}
-                </option>
-              ))}
-            </select>
+            <Field label="Varian">
+              <input
+                name="variant"
+                value={variant}
+                onChange={handleVariantChange}
+                placeholder="RS Turbo"
+                className={INPUT_CLASS}
+              />
+            </Field>
           </div>
 
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1.5">
-              Model *
-            </label>
-            <input
-              name="model"
-              defaultValue={initialData?.model || ""}
-              required
-              placeholder="Civic"
-              className="w-full rounded-md border border-neutral-300 px-3.5 py-2 text-xs font-bold focus:border-neutral-950 focus:outline-none"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1.5">
-              Varian
-            </label>
-            <input
-              name="variant"
-              defaultValue={initialData?.variant || ""}
-              placeholder="RS Turbo"
-              className="w-full rounded-md border border-neutral-300 px-3.5 py-2 text-xs font-bold focus:border-neutral-950 focus:outline-none"
-            />
-          </div>
-        </div>
-      </fieldset>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Field label="Judul Tampilan Unit (Otomatis)">
+              <input
+                name="title"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="Contoh: Civic RS Turbo"
+                className={`${INPUT_CLASS} bg-surface font-semibold`}
+              />
+            </Field>
 
-      {/* --- spesifikasi --- */}
-      <fieldset className="space-y-4">
-        <legend className="text-base font-black uppercase tracking-tight text-neutral-950 border-b border-neutral-200 pb-2 w-full">
-          Spesifikasi Teknis
-        </legend>
+            <Field label="Slug URL Custom (Opsional)">
+              <input
+                name="slug"
+                defaultValue={initialData?.slug || ""}
+                placeholder="honda-civic-rs-turbo"
+                className={`${INPUT_CLASS} bg-surface`}
+              />
+            </Field>
+          </div>
+        </FormSection>
 
-        <div className="grid grid-cols-1 sm:grid-cols-5 gap-4">
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1.5">
-              Kondisi *
-            </label>
-            <select
-              name="condition"
-              defaultValue={initialData?.condition || "New"}
-              className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-xs font-bold focus:border-neutral-950 focus:outline-none"
-            >
-              <option value="New">{CONDITION_LABELS.New}</option>
-              <option value="Used">{CONDITION_LABELS.Used}</option>
-              <option value="Exclusive">{CONDITION_LABELS.Exclusive}</option>
-            </select>
-          </div>
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1.5">
-              Tahun *
-            </label>
-            <input
-              type="number"
-              name="year"
-              defaultValue={initialData?.year || new Date().getFullYear()}
-              required
-              className="w-full rounded-md border border-neutral-300 px-3 py-2 text-xs font-bold focus:border-neutral-950 focus:outline-none"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1.5">
-              Kilometer (KM)
-            </label>
-            <input
-              type="number"
-              name="mileage"
-              defaultValue={initialData?.mileage || 0}
-              placeholder="0"
-              className="w-full rounded-md border border-neutral-300 px-3 py-2 text-xs font-bold focus:border-neutral-950 focus:outline-none"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1.5">
-              Transmisi *
-            </label>
-            <select
-              name="transmission"
-              defaultValue={
-                initialData?.transmission || TRANSMISSION_OPTIONS[0]
-              }
-              className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-xs font-bold focus:border-neutral-950 focus:outline-none"
-            >
-              {TRANSMISSION_OPTIONS.map((opt) => (
-                <option key={opt} value={opt}>
-                  {opt}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1.5">
-              Bahan Bakar *
-            </label>
-            <select
-              name="fuel_type"
-              defaultValue={initialData?.fuel_type || FUEL_OPTIONS[0]}
-              className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-xs font-bold focus:border-neutral-950 focus:outline-none"
-            >
-              {FUEL_OPTIONS.map((opt) => (
-                <option key={opt} value={opt}>
-                  {opt}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-      </fieldset>
+        <FormSection
+          title="Spesifikasi Teknis"
+          description="Kondisi, tahun, jarak tempuh, transmisi, dan bahan bakar."
+        >
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
+            <Field label="Kondisi *">
+              <select
+                name="condition"
+                defaultValue={initialData?.condition || "New"}
+                className={INPUT_CLASS}
+              >
+                {CONDITION_VALUES.map((value) => (
+                  <option key={value} value={value}>
+                    {CONDITION_LABELS[value]}
+                  </option>
+                ))}
+              </select>
+            </Field>
 
-      {/* harga & diskon */}
-      <fieldset className="space-y-4">
-        <legend className="text-base font-black uppercase tracking-tight text-neutral-950 border-b border-neutral-200 pb-2 w-full">
-          Harga & Skema Diskon
-        </legend>
-
-        <div className="p-4 bg-neutral-50 rounded-md border border-neutral-200 space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1.5">
-                Harga OTR (Rp) *
-              </label>
+            <Field label="Tahun *">
               <input
                 type="number"
-                name="price"
-                value={priceValue || ""}
-                onChange={handlePriceChange}
+                name="year"
+                defaultValue={initialData?.year || new Date().getFullYear()}
                 required
-                placeholder="Contoh: 1000000000"
-                className="w-full rounded-md border border-neutral-300 px-3.5 py-2.5 text-base font-black text-neutral-950 focus:border-neutral-950 focus:outline-none bg-white"
+                className={INPUT_CLASS}
               />
-            </div>
+            </Field>
+
+            <Field label="Kilometer (KM)">
+              <input
+                type="number"
+                name="mileage"
+                defaultValue={initialData?.mileage || 0}
+                placeholder="0"
+                className={INPUT_CLASS}
+              />
+            </Field>
+
+            <Field label="Transmisi *">
+              <select
+                name="transmission"
+                defaultValue={
+                  initialData?.transmission || TRANSMISSION_OPTIONS[0]
+                }
+                className={INPUT_CLASS}
+              >
+                {TRANSMISSION_OPTIONS.map((option) => (
+                  <option key={option} value={option}>
+                    {option}
+                  </option>
+                ))}
+              </select>
+            </Field>
+
+            <Field label="Bahan Bakar *">
+              <select
+                name="fuel_type"
+                defaultValue={initialData?.fuel_type || FUEL_OPTIONS[0]}
+                className={INPUT_CLASS}
+              >
+                {FUEL_OPTIONS.map((option) => (
+                  <option key={option} value={option}>
+                    {option}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </div>
+        </FormSection>
+
+        <FormSection
+          title="Harga & Skema Diskon"
+          description="Harga OTR dan potongan, dalam persen atau nominal rupiah."
+        >
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <Field label="Harga OTR (Rp) *">
+              <div className="relative">
+                <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-muted">
+                  Rp
+                </span>
+                <input
+                  type="number"
+                  name="price"
+                  value={priceValue || ""}
+                  onChange={handlePriceChange}
+                  required
+                  placeholder="1000000000"
+                  className={`${INPUT_CLASS} pl-10 font-bold`}
+                />
+              </div>
+            </Field>
 
             <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="block text-xs font-bold uppercase tracking-wider text-neutral-700">
-                  Mode Input Diskon
-                </label>
-                <div className="flex rounded-md border border-neutral-300 bg-white p-0.5">
+              <div className="mb-1.5 flex items-center justify-between">
+                <span className="text-xs font-semibold text-neutral-900">
+                  Mode Diskon
+                </span>
+                <div className="flex rounded-md border border-line bg-surface p-0.5">
                   <button
                     type="button"
                     onClick={() => handleModeChange("percentage")}
-                    className={`px-3 py-1 text-xs font-black uppercase rounded-xs transition-colors ${
+                    className={`${MODE_BUTTON_CLASS} ${
                       discountMode === "percentage"
-                        ? "bg-neutral-950 text-white"
-                        : "text-neutral-600 hover:text-neutral-950"
+                        ? "bg-accent text-neutral-900"
+                        : "text-muted hover:text-neutral-900"
                     }`}
                   >
                     Persen (%)
@@ -612,10 +636,10 @@ export default function CarForm({ initialData }: CarFormProps) {
                   <button
                     type="button"
                     onClick={() => handleModeChange("fixed")}
-                    className={`px-3 py-1 text-xs font-black uppercase rounded-xs transition-colors ${
+                    className={`${MODE_BUTTON_CLASS} ${
                       discountMode === "fixed"
-                        ? "bg-neutral-950 text-white"
-                        : "text-neutral-600 hover:text-neutral-950"
+                        ? "bg-accent text-neutral-900"
+                        : "text-muted hover:text-neutral-900"
                     }`}
                   >
                     Nominal (Rp)
@@ -630,111 +654,143 @@ export default function CarForm({ initialData }: CarFormProps) {
                       type="number"
                       min="0"
                       max="100"
+                      aria-label="Persentase diskon"
                       value={discountPercentValue || ""}
                       onChange={handlePercentChange}
                       placeholder="10"
-                      className="w-full rounded-md border border-neutral-300 px-3.5 py-2.5 text-xs font-bold focus:border-neutral-950 focus:outline-none bg-white pr-7"
+                      className={`${INPUT_CLASS} pr-8`}
                     />
-                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-black text-neutral-400">
+                    <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-muted">
                       %
                     </span>
                   </div>
-                  <div>
-                    <input
-                      type="text"
-                      readOnly
-                      value={`Rp ${discountPriceValue.toLocaleString("id-ID")}`}
-                      className="w-full rounded-md border border-neutral-200 bg-neutral-100 px-3 py-2.5 text-xs font-bold text-neutral-600 cursor-not-allowed"
-                    />
-                  </div>
+                  <input
+                    type="text"
+                    readOnly
+                    aria-label="Nominal diskon"
+                    value={formatRupiah(discountPriceValue)}
+                    className={`${INPUT_CLASS} cursor-not-allowed bg-surface text-muted`}
+                  />
                 </div>
               ) : (
                 <input
                   type="number"
+                  aria-label="Nominal diskon"
                   value={discountPriceValue || ""}
                   onChange={handleFixedDiscountChange}
-                  placeholder="Masukkan nominal rupiah potongan..."
-                  className="w-full rounded-md border border-neutral-300 px-3.5 py-2.5 text-xs font-bold focus:border-neutral-950 focus:outline-none bg-white"
+                  placeholder="Nominal potongan dalam rupiah"
+                  className={INPUT_CLASS}
                 />
               )}
             </div>
           </div>
+        </FormSection>
 
-          {/* Ringkasan Kalkulasi Harga Bersih */}
-          {priceValue > 0 && (
-            <div className="pt-3 border-t border-neutral-200 flex flex-wrap justify-between items-center text-xs gap-2">
-              <span className="font-bold text-neutral-600 uppercase tracking-wider">
-                Kalkulasi Harga Akhir:
-              </span>
-              <div className="flex items-baseline gap-2">
-                {discountPriceValue > 0 && (
-                  <span className="text-xs text-neutral-400 line-through font-semibold">
-                    Rp {priceValue.toLocaleString("id-ID")}
-                  </span>
-                )}
-                <span className="text-lg font-black text-red-600 tracking-tight">
-                  Rp {finalNetPrice.toLocaleString("id-ID")}
-                </span>
-                {discountPriceValue > 0 && (
-                  <span className="text-[10px] font-black uppercase bg-red-600 text-white px-1.5 py-0.5 rounded-xs">
-                    HEBAT! DISKON {discountPercentValue}% (POTONGAN Rp{" "}
-                    {discountPriceValue.toLocaleString("id-ID")})
-                  </span>
-                )}
-              </div>
-            </div>
-          )}
-        </div>
-
-        <div>
-          <label className="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1.5">
-            Status Publikasi Unit *
-          </label>
-          <select
-            name="status"
-            defaultValue={initialData?.status || "available"}
-            className="w-full sm:w-1/3 rounded-md border border-neutral-300 bg-white px-3.5 py-2 text-xs font-bold focus:border-neutral-950 focus:outline-none"
-          >
-            <option value="available">Tersedia (Available)</option>
-            <option value="sold">Terjual (Sold)</option>
-          </select>
-        </div>
-
-        <div>
-          <label className="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1.5">
-            Deskripsi & Fitur Utama
-          </label>
+        <FormSection
+          title="Deskripsi"
+          description="Spesifikasi lengkap, catatan garansi, atau kondisi fisik mobil."
+        >
           <textarea
             name="description"
-            rows={4}
+            rows={5}
+            aria-label="Deskripsi dan fitur utama"
             defaultValue={initialData?.description || ""}
             placeholder="Tuliskan spesifikasi lengkap, catatan garansi, atau kondisi fisik mobil..."
-            className="w-full rounded-md border border-neutral-300 p-3.5 text-xs font-medium focus:border-neutral-950 focus:outline-none"
+            className={INPUT_CLASS}
           />
-        </div>
-      </fieldset>
-
-      {/* Action Buttons */}
-      <div className="pt-4 border-t border-neutral-200 flex justify-end gap-3">
-        <button
-          type="button"
-          onClick={() => router.back()}
-          className="rounded-md border border-neutral-300 px-6 py-2.5 text-xs font-bold text-neutral-700 hover:bg-neutral-100 transition-colors uppercase tracking-wider"
-        >
-          Batal
-        </button>
-        <button
-          type="submit"
-          disabled={loading || uploadingCategory !== null}
-          className="rounded-md bg-neutral-950 px-8 py-2.5 text-xs font-bold text-white hover:bg-neutral-800 disabled:opacity-50 transition-colors uppercase tracking-wider cursor-pointer"
-        >
-          {loading
-            ? "MENYIMPAN..."
-            : initialData
-              ? "SIMPAN PERUBAHAN"
-              : "TAMBAH MOBIL"}
-        </button>
+        </FormSection>
       </div>
+
+      <aside className="lg:sticky lg:top-8">
+        <section className="overflow-hidden rounded-lg border border-line bg-primary shadow-xs">
+          <div className="relative aspect-4/3 bg-surface">
+            {coverImage ? (
+              <Image
+                src={coverImage}
+                alt="Pratinjau cover unit"
+                fill
+                sizes="320px"
+                className="object-cover"
+              />
+            ) : (
+              <p className="flex h-full items-center justify-center text-xs text-muted">
+                Belum ada foto utama
+              </p>
+            )}
+          </div>
+
+          <div className="space-y-1 p-4">
+            <p className="text-xs font-semibold text-muted">{brand}</p>
+            <h2 className="text-base font-bold leading-snug text-neutral-900">
+              {title || "Judul unit belum diisi"}
+            </h2>
+
+            {priceValue > 0 && (
+              <div className="space-y-1.5 pt-2">
+                {discountPriceValue > 0 && (
+                  <p className="flex items-center gap-2 text-xs">
+                    <span className="text-muted line-through">
+                      {formatRupiah(priceValue)}
+                    </span>
+                    <span className="rounded bg-second/10 px-1.5 py-0.5 font-semibold text-second">
+                      Hemat {discountPercentValue}%
+                    </span>
+                  </p>
+                )}
+                <p className="text-xl font-bold tracking-tight text-neutral-900">
+                  {formatRupiah(finalNetPrice)}
+                </p>
+              </div>
+            )}
+          </div>
+
+          <div className="space-y-4 border-t border-line p-4">
+            <Field label="Status Publikasi Unit *">
+              <select
+                name="status"
+                defaultValue={initialData?.status || "available"}
+                className={INPUT_CLASS}
+              >
+                {STATUS_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+
+            {errorMsg && (
+              <p
+                role="alert"
+                className="rounded-md border border-second/30 bg-second/10 p-3 text-xs font-semibold text-second"
+              >
+                {errorMsg}
+              </p>
+            )}
+
+            <div className="space-y-2">
+              <button
+                type="submit"
+                disabled={isBusy}
+                className="h-11 w-full cursor-pointer rounded-md bg-accent text-sm font-bold text-neutral-900 transition-colors hover:bg-accent-dark disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {loading
+                  ? "Menyimpan..."
+                  : initialData
+                    ? "Simpan Perubahan"
+                    : "Simpan Unit ke Katalog"}
+              </button>
+              <button
+                type="button"
+                onClick={() => router.back()}
+                className="h-11 w-full cursor-pointer rounded-md border border-line bg-primary text-sm font-semibold text-neutral-900 transition-colors hover:border-secondary"
+              >
+                Batal
+              </button>
+            </div>
+          </div>
+        </section>
+      </aside>
     </form>
   );
 }

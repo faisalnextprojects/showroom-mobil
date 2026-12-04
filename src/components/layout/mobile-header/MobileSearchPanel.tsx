@@ -111,7 +111,7 @@ export default function MobileSearchPanel({ onClose }: MobileSearchPanelProps) {
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -6 }}
       transition={{ duration: 0.2, ease: "easeOut" }}
-      className="absolute inset-x-0 top-full max-h-[calc(100dvh-5rem)] overflow-y-auto bg-white px-4 py-3 shadow-lg"
+      className="absolute inset-x-0 top-full max-h-[calc(100dvh-5rem)] touch-manipulation overflow-y-auto bg-white px-4 py-3 shadow-lg"
     >
       <form
         role="search"
@@ -125,16 +125,20 @@ export default function MobileSearchPanel({ onClose }: MobileSearchPanelProps) {
           }`}
         />
 
+        {/* text-base (16px) mencegah auto-zoom Safari iOS saat input difokuskan */}
         <input
-          type="text"
+          type="search"
           value={query}
           onChange={handleChange}
           placeholder="Cari Merk Mobil"
           aria-label="Cari mobil"
           enterKeyHint="search"
           autoComplete="off"
+          autoCorrect="off"
+          autoCapitalize="off"
+          spellCheck={false}
           autoFocus
-          className="w-full bg-transparent text-sm font-medium tracking-[0.015em] text-neutral-900 antialiased placeholder:font-normal placeholder:tracking-normal placeholder:text-neutral-400 focus:outline-none"
+          className="w-full appearance-none bg-transparent text-base font-medium text-neutral-900 antialiased placeholder:font-normal placeholder:text-neutral-400 focus:outline-none [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden"
         />
       </form>
 

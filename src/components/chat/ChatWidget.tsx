@@ -1260,7 +1260,7 @@ export default function ChatWidget() {
                   value={input}
                   onChange={(event) => setInput(event.target.value)}
                   maxLength={MAX_INPUT_LENGTH}
-                  placeholder="Ketik pesan, mis. carikan Avanza 2025"
+                  placeholder="Ketik pesan"
                   aria-label="Pesan"
                   className="h-11 min-w-0 flex-1 border border-line px-3 text-[16px] text-ink outline-none transition-colors placeholder:text-muted focus:border-secondary sm:text-sm"
                 />

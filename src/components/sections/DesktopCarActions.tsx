@@ -17,6 +17,9 @@ type ModalType = "booking" | "testdrive" | null;
 
 const WHATSAPP_PHONE_NUMBER = "6283120996468";
 
+const ACTION_BUTTON_CLASS =
+  "flex cursor-pointer items-center justify-center gap-2.5 bg-accent px-5 py-3.5 text-sm font-bold uppercase tracking-wide text-secondary transition-colors duration-200 hover:bg-accent-dark active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-accent/40 focus-visible:ring-offset-2 disabled:opacity-50";
+
 export default function DesktopCarActions({
   car,
   whatsappInquireMsg,
@@ -115,24 +118,24 @@ export default function DesktopCarActions({
 
   return (
     <>
-      <div className="hidden grid-cols-2 gap-3 pt-2 lg:grid">
+      <div className="hidden grid-cols-2 gap-4 pt-2 lg:grid">
         <button
           type="button"
           onClick={() => setActiveModal("booking")}
-          className="flex cursor-pointer items-center justify-center gap-2.5 rounded-sm bg-[#0073e6] px-5 py-3 text-[16px] font-medium text-white transition-all duration-200 hover:bg-[#005bb5] active:scale-[0.98] focus:outline-none focus:ring-4 focus:ring-[#0073e6]/40 focus:ring-offset-2 disabled:opacity-50"
+          className={ACTION_BUTTON_CLASS}
         >
           <FontAwesomeIcon
             icon={faCalendarCheck}
             aria-hidden="true"
             className="h-4 w-4"
           />
-          <span>Pesan Sekarang</span>
+          <span>Booking Sekarang</span>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveModal("testdrive")}
-          className="flex cursor-pointer items-center justify-center gap-2.5 rounded-sm bg-[#0073e6] px-5 py-3 text-[16px] font-medium text-white transition-all duration-200 hover:bg-[#005bb5] active:scale-[0.98] focus:outline-none focus:ring-4 focus:ring-[#0073e6]/40 focus:ring-offset-2 disabled:opacity-50"
+          className={ACTION_BUTTON_CLASS}
         >
           <FontAwesomeIcon
             icon={faCar}

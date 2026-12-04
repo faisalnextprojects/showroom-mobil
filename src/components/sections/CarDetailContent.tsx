@@ -1,349 +1,508 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
-import {
-  motion,
-  AnimatePresence,
-  useMotionValue,
-  animate,
-  PanInfo,
-} from "framer-motion";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import ImageGallery from "@/components/common/ImageGallery";
-import CarImageGrid from "@/components/common/CarImageGrid";
-import type { Car } from "@/types/cars";
+import { AnimatePresence, motion } from "framer-motion";
+import { CONDITION_LABELS, type Car } from "@/types/cars";
 
 interface CarDetailContentProps {
   car: Car;
   children?: React.ReactNode;
 }
 
-const CAROUSEL_ITEM_WIDTH = 300;
-const CAROUSEL_GAP = 16;
-const ITEM_STEP = CAROUSEL_ITEM_WIDTH + CAROUSEL_GAP;
-const AUTO_SCROLL_MS = 5500;
-const DRAG_THRESHOLD_PX = 5;
-
-const TAB_ITEMS = [
-  { id: "overview", label: "RINGKASAN" },
-  { id: "spesifikasi", label: "SPESIFIKASI" },
-  { id: "eksterior", label: "EKSTERIOR" },
-  { id: "interior", label: "INTERIOR" },
-] as const;
-
-function OverviewGalleryCarousel({
-  images,
-  altText,
-}: {
+interface CarGalleryProps {
   images: string[];
   altText: string;
-}) {
-  const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [isPaused, setIsPaused] = useState(false);
+  badge?: string;
+}
 
-  const dragStartPos = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
-  const isDragging = useRef(false);
+interface IconProps {
+  className?: string;
+}
 
-  const originalLength = images.length;
-  const extendedImages =
-    originalLength > 1 ? [...images, ...images, ...images] : images;
+interface PhotoGridViewerProps {
+  images: string[];
+  altText: string;
+  onSelect: (index: number) => void;
+  onClose: () => void;
+}
 
-  const x = useMotionValue(0);
-  const totalOriginalWidth = originalLength * ITEM_STEP;
+interface PhotoDetailViewerProps {
+  images: string[];
+  altText: string;
+  activeIndex: number;
+  onPrev: () => void;
+  onNext: () => void;
+  onClose: () => void;
+}
+
+type ViewerMode = "none" | "grid" | "detail";
+type DetailReturnTo = Exclude<ViewerMode, "detail">;
+
+const PLACEHOLDER_IMAGE = "/placeholder-car.png";
+const MAX_THUMBNAILS = 16;
+const MOBILE_THUMBNAILS = 8;
+const SWIPE_THRESHOLD_PX = 50;
+
+const FADE_MOTION = {
+  initial: { opacity: 0 },
+  animate: { opacity: 1 },
+  exit: { opacity: 0 },
+  transition: { duration: 0.15 },
+};
+
+const OVERLAY_BUTTON_CLASS =
+  "flex h-10 w-10 items-center justify-center bg-ink/60 text-white transition-colors hover:bg-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent";
+
+const ROUND_BUTTON_CLASS =
+  "flex h-10 w-10 items-center justify-center rounded-full bg-neutral-700/90 text-white shadow-lg transition-colors hover:bg-neutral-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent";
+
+const GRID_ICON_POSITIONS = [2, 9.5, 17];
+
+function CloseIcon({ className }: IconProps) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={4.5}
+      strokeLinecap="round"
+      className={className}
+    >
+      <path d="M5.5 5.5l13 13M18.5 5.5l-13 13" />
+    </svg>
+  );
+}
+
+function ChevronLeftIcon({ className }: IconProps) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+    >
+      <path d="M15 4.5l-7.5 7.5 7.5 7.5" />
+    </svg>
+  );
+}
+
+function ChevronRightIcon({ className }: IconProps) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+    >
+      <path d="M9 4.5l7.5 7.5-7.5 7.5" />
+    </svg>
+  );
+}
+
+function GridIcon({ className }: IconProps) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      className={className}
+    >
+      {GRID_ICON_POSITIONS.flatMap((y) =>
+        GRID_ICON_POSITIONS.map((x) => (
+          <rect key={`${x}-${y}`} x={x} y={y} width={5} height={5} rx={0.6} />
+        )),
+      )}
+    </svg>
+  );
+}
+
+function ZoomIcon({ className }: IconProps) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2.4}
+      strokeLinecap="round"
+      className={className}
+    >
+      <circle cx="10.5" cy="10.5" r="6.5" />
+      <path d="M15.5 15.5L21 21M8 10.5h5M10.5 8v5" />
+    </svg>
+  );
+}
+
+function getGalleryImages(car: Car): string[] {
+  const coverImages = car.images?.length
+    ? car.images
+    : car.image_url
+      ? [car.image_url]
+      : [];
+
+  const merged = [
+    ...coverImages,
+    ...(car.exterior_images ?? []),
+    ...(car.interior_images ?? []),
+  ].filter(Boolean);
+
+  const unique = Array.from(new Set(merged));
+  return unique.length > 0 ? unique : [PLACEHOLDER_IMAGE];
+}
+
+function useSwipe(onNext: () => void, onPrev: () => void) {
+  const startX = useRef<number | null>(null);
+
+  return {
+    onTouchStart: (event: React.TouchEvent) => {
+      startX.current = event.touches[0].clientX;
+    },
+    onTouchEnd: (event: React.TouchEvent) => {
+      if (startX.current === null) return;
+
+      const deltaX = event.changedTouches[0].clientX - startX.current;
+      startX.current = null;
+
+      if (Math.abs(deltaX) < SWIPE_THRESHOLD_PX) return;
+      if (deltaX < 0) onNext();
+      else onPrev();
+    },
+  };
+}
+
+function PhotoGridViewer({
+  images,
+  altText,
+  onSelect,
+  onClose,
+}: PhotoGridViewerProps) {
+  return (
+    <motion.div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Semua foto ${altText}`}
+      {...FADE_MOTION}
+      className="fixed inset-0 z-[60] overflow-y-auto bg-primary"
+    >
+      <h2 className="sr-only">Semua foto {altText}</h2>
+
+      <button
+        type="button"
+        onClick={onClose}
+        aria-label="Tutup galeri"
+        autoFocus
+        className={`${ROUND_BUTTON_CLASS} fixed right-6 top-4 z-10`}
+      >
+        <CloseIcon className="h-5 w-5" />
+      </button>
+
+      <ul className="grid grid-cols-1 gap-0.5 sm:grid-cols-2 lg:grid-cols-3">
+        {images.map((src, index) => (
+          <li key={src}>
+            <button
+              type="button"
+              onClick={() => onSelect(index)}
+              aria-label={`Buka foto ke-${index + 1} dari ${images.length}`}
+              className="relative block aspect-[3/2] w-full cursor-zoom-in overflow-hidden bg-surface focus:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-accent"
+            >
+              <Image
+                src={src}
+                alt=""
+                fill
+                sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                className="object-cover transition-opacity duration-200 hover:opacity-90"
+              />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </motion.div>
+  );
+}
+
+function PhotoDetailViewer({
+  images,
+  altText,
+  activeIndex,
+  onPrev,
+  onNext,
+  onClose,
+}: PhotoDetailViewerProps) {
+  const swipe = useSwipe(onNext, onPrev);
+  const total = images.length;
+  const hasMultiple = total > 1;
+
+  return (
+    <motion.div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Tampilan foto ${altText}`}
+      {...FADE_MOTION}
+      {...swipe}
+      onClick={onClose}
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/90 p-4 sm:p-8"
+    >
+      <figure
+        onClick={(event) => event.stopPropagation()}
+        className="relative m-0 aspect-[3/2] max-h-[85vh] w-full max-w-5xl bg-black"
+      >
+        <Image
+          src={images[activeIndex]}
+          alt={`${altText} - foto ke-${activeIndex + 1}`}
+          fill
+          priority
+          quality={85}
+          sizes="(max-width: 1024px) 100vw, 1024px"
+          className="select-none object-contain"
+        />
+
+        <figcaption className="pointer-events-none absolute left-3 top-3 rounded-full bg-black px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-white">
+          {activeIndex + 1} / {total}
+        </figcaption>
+
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Tutup foto"
+          autoFocus
+          className={`${ROUND_BUTTON_CLASS} absolute -right-3 -top-3 z-10 md:-right-4 md:-top-4`}
+        >
+          <CloseIcon className="h-4 w-4" />
+        </button>
+
+        {hasMultiple && (
+          <>
+            <button
+              type="button"
+              onClick={onPrev}
+              aria-label="Foto sebelumnya"
+              className={`${ROUND_BUTTON_CLASS} absolute left-2 top-1/2 z-10 -translate-y-1/2 md:-left-5`}
+            >
+              <ChevronLeftIcon className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={onNext}
+              aria-label="Foto selanjutnya"
+              className={`${ROUND_BUTTON_CLASS} absolute right-2 top-1/2 z-10 -translate-y-1/2 md:-right-5`}
+            >
+              <ChevronRightIcon className="h-4 w-4" />
+            </button>
+          </>
+        )}
+      </figure>
+    </motion.div>
+  );
+}
+
+function CarGallery({ images, altText, badge }: CarGalleryProps) {
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [viewer, setViewer] = useState<ViewerMode>("none");
+  const [detailReturnTo, setDetailReturnTo] = useState<DetailReturnTo>("none");
+
+  const total = images.length;
+  const hasMultiple = total > 1;
+
+  const showNext = useCallback(
+    () => setActiveIndex((index) => (index + 1) % total),
+    [total],
+  );
+  const showPrev = useCallback(
+    () => setActiveIndex((index) => (index - 1 + total) % total),
+    [total],
+  );
+
+  const swipe = useSwipe(showNext, showPrev);
+
+  const openGrid = () => setViewer("grid");
+  const closeAll = () => setViewer("none");
+  const closeDetail = () => setViewer(detailReturnTo);
+
+  const openDetail = (index: number, returnTo: DetailReturnTo) => {
+    setActiveIndex(index);
+    setDetailReturnTo(returnTo);
+    setViewer("detail");
+  };
 
   useEffect(() => {
-    if (originalLength <= 1 || isPaused || selectedIndex !== null) return;
+    if (viewer === "none") return;
 
-    const interval = setInterval(() => {
-      const currentX = x.get();
-      const targetX = currentX - ITEM_STEP;
+    document.body.style.overflow = "hidden";
 
-      setCurrentIndex((prev) => (prev + 1) % originalLength);
-
-      animate(x, targetX, {
-        duration: 1.2,
-        ease: [0.25, 1, 0.5, 1],
-        onComplete: () => {
-          if (Math.abs(targetX) >= totalOriginalWidth * 2) {
-            x.set(targetX + totalOriginalWidth);
-          }
-        },
-      });
-    }, AUTO_SCROLL_MS);
-
-    return () => clearInterval(interval);
-  }, [originalLength, isPaused, selectedIndex, totalOriginalWidth, x]);
-
-  useEffect(() => {
-    document.body.style.overflow = selectedIndex !== null ? "hidden" : "";
-    return () => {
-      document.body.style.overflow = "";
-    };
-  }, [selectedIndex]);
-
-  useEffect(() => {
-    if (selectedIndex === null) return;
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "ArrowRight") {
-        setSelectedIndex((prev) =>
-          prev !== null ? (prev + 1) % originalLength : 0,
-        );
-      } else if (e.key === "ArrowLeft") {
-        setSelectedIndex((prev) =>
-          prev !== null ? (prev - 1 + originalLength) % originalLength : 0,
-        );
-      } else if (e.key === "Escape") {
-        setSelectedIndex(null);
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setViewer(viewer === "detail" ? detailReturnTo : "none");
+        return;
       }
+
+      if (viewer !== "detail") return;
+      if (event.key === "ArrowRight") showNext();
+      else if (event.key === "ArrowLeft") showPrev();
     };
 
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [selectedIndex, originalLength]);
+    return () => {
+      document.body.style.overflow = "";
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [viewer, detailReturnTo, showNext, showPrev]);
 
-  const handleDotClick = (index: number) => {
-    setCurrentIndex(index);
-    const currentX = x.get();
-    const currentSet = Math.floor(Math.abs(currentX) / totalOriginalWidth) || 0;
-    const targetX = -(currentSet * totalOriginalWidth + index * ITEM_STEP);
-
-    animate(x, targetX, {
-      duration: 1.2,
-      ease: [0.25, 1, 0.5, 1],
-    });
-  };
-
-  const handlePointerDown = (e: React.PointerEvent) => {
-    dragStartPos.current = { x: e.clientX, y: e.clientY };
-    isDragging.current = false;
-    setIsPaused(true);
-  };
-
-  const handlePointerMove = (e: React.PointerEvent) => {
-    const deltaX = Math.abs(e.clientX - dragStartPos.current.x);
-    const deltaY = Math.abs(e.clientY - dragStartPos.current.y);
-
-    if (deltaX > DRAG_THRESHOLD_PX || deltaY > DRAG_THRESHOLD_PX) {
-      isDragging.current = true;
-    }
-  };
-
-  const handleDrag = () => {
-    if (originalLength <= 1) return;
-    const currentX = x.get();
-
-    if (currentX > 0) {
-      x.set(currentX - totalOriginalWidth);
-    } else if (currentX < -totalOriginalWidth * 2) {
-      x.set(currentX + totalOriginalWidth);
-    }
-  };
-
-  const handleDragEnd = (_: unknown, info: PanInfo) => {
-    setIsPaused(false);
-    if (originalLength <= 1) return;
-
-    const currentX = x.get();
-    const velocityX = info.velocity.x;
-    const targetIndex = Math.round((-currentX - velocityX * 0.2) / ITEM_STEP);
-    const rawIndex =
-      ((targetIndex % originalLength) + originalLength) % originalLength;
-
-    setCurrentIndex(rawIndex);
-
-    animate(x, -targetIndex * ITEM_STEP, {
-      duration: 0.8,
-      ease: [0.16, 1, 0.3, 1],
-      onComplete: () => {
-        const finalX = -targetIndex * ITEM_STEP;
-        if (Math.abs(finalX) >= totalOriginalWidth * 2) {
-          x.set(finalX + totalOriginalWidth);
-        } else if (finalX > 0) {
-          x.set(finalX - totalOriginalWidth);
-        }
-      },
-    });
-  };
-
-  const handleImageClick = (realIndex: number) => {
-    if (!isDragging.current) {
-      setSelectedIndex(realIndex);
-    }
-  };
-
-  if (!images || images.length === 0) {
-    return (
-      <p className="rounded-xs border border-neutral-800 bg-neutral-900 p-8 text-center text-xs font-medium text-neutral-500">
-        Belum ada foto galeri tersedia
-      </p>
-    );
-  }
-
-  const selectedImage = selectedIndex !== null ? images[selectedIndex] : null;
+  const isGridMounted =
+    viewer === "grid" || (viewer === "detail" && detailReturnTo === "grid");
 
   return (
-    <section aria-label={`Karusel galeri ${altText}`} className="space-y-4">
-      <div
-        onMouseEnter={() => setIsPaused(true)}
-        onMouseLeave={() => setIsPaused(false)}
-        className="relative cursor-grab select-none overflow-hidden py-1 active:cursor-grabbing"
+    <section aria-label={`Galeri foto ${altText}`}>
+      <figure
+        {...swipe}
+        className="relative m-0 aspect-[4/3] overflow-hidden bg-surface sm:aspect-[16/9]"
       >
-        <motion.div
-          style={{ x }}
-          drag="x"
-          dragElastic={0}
-          dragMomentum={false}
-          onDrag={handleDrag}
-          onDragEnd={handleDragEnd}
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          className="flex touch-pan-y gap-4"
+        <button
+          type="button"
+          onClick={() => openDetail(activeIndex, "none")}
+          aria-label="Perbesar foto"
+          className="absolute inset-0 cursor-zoom-in"
         >
-          {extendedImages.map((img, idx) => {
-            const realIndex = idx % originalLength;
-            return (
-              <article
-                key={idx}
-                onClick={() => handleImageClick(realIndex)}
-                className="relative aspect-[4/3] w-[85vw] shrink-0 cursor-pointer overflow-hidden border border-neutral-800 bg-neutral-900 transition-transform duration-300 active:scale-[0.98] sm:w-[45vw] md:w-[35vw] lg:w-[300px]"
-              >
-                <figure className="relative m-0 h-full w-full">
-                  <Image
-                    src={img}
-                    alt={`${altText} - foto ke-${realIndex + 1}`}
-                    fill
-                    quality={75}
-                    sizes="(max-width: 640px) 85vw, (max-width: 1024px) 45vw, 300px"
-                    className="pointer-events-none object-cover"
-                  />
-                </figure>
-              </article>
-            );
-          })}
-        </motion.div>
-      </div>
+          <Image
+            src={images[activeIndex]}
+            alt={`${altText} - foto ke-${activeIndex + 1}`}
+            fill
+            priority={activeIndex === 0}
+            sizes="(max-width: 1024px) 100vw, 66vw"
+            className="object-cover"
+          />
+        </button>
 
-      {originalLength > 1 && (
-        <nav
-          aria-label="Navigasi slide foto"
-          className="flex items-center justify-center gap-2 pt-1"
-        >
-          {images.map((_, idx) => (
+        {badge && (
+          <span className="pointer-events-none absolute left-0 top-0 bg-secondary py-3 pl-5 pr-10 text-base font-medium uppercase text-white [clip-path:polygon(0_0,100%_0,calc(100%-16px)_100%,0_100%)] sm:text-lg">
+            {badge}
+          </span>
+        )}
+
+        <div className="absolute right-0 top-0 flex">
+          <button
+            type="button"
+            onClick={openGrid}
+            aria-label="Lihat semua foto dalam grid"
+            className={OVERLAY_BUTTON_CLASS}
+          >
+            <GridIcon className="h-5 w-5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => openDetail(activeIndex, "none")}
+            aria-label="Perbesar foto"
+            className={OVERLAY_BUTTON_CLASS}
+          >
+            <ZoomIcon className="h-5 w-5" />
+          </button>
+        </div>
+
+        {hasMultiple && (
+          <>
             <button
-              key={idx}
               type="button"
-              onClick={() => handleDotClick(idx)}
-              aria-label={`Buka slide foto ${idx + 1}`}
-              className={`h-2 w-2 cursor-pointer rounded-full transition-all duration-300 focus:outline-none ${
-                currentIndex % originalLength === idx
-                  ? "scale-125 bg-white"
-                  : "bg-neutral-700 hover:bg-neutral-500"
-              }`}
-            />
-          ))}
-        </nav>
+              onClick={showPrev}
+              aria-label="Foto sebelumnya"
+              className={`${ROUND_BUTTON_CLASS} absolute left-3 top-1/2 -translate-y-1/2`}
+            >
+              <ChevronLeftIcon className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={showNext}
+              aria-label="Foto selanjutnya"
+              className={`${ROUND_BUTTON_CLASS} absolute right-3 top-1/2 -translate-y-1/2`}
+            >
+              <ChevronRightIcon className="h-4 w-4" />
+            </button>
+          </>
+        )}
+
+        <figcaption className="pointer-events-none absolute bottom-0 right-0 bg-ink/60 px-3 py-1 text-xs font-medium text-white">
+          {activeIndex + 1} / {total}
+        </figcaption>
+      </figure>
+
+      {hasMultiple && (
+        <>
+          <ul className="mt-3 grid grid-cols-4 gap-2 sm:grid-cols-8">
+            {images.slice(0, MAX_THUMBNAILS).map((src, index) => {
+              const isActive = index === activeIndex;
+
+              return (
+                <li
+                  key={src}
+                  className={
+                    index >= MOBILE_THUMBNAILS ? "hidden sm:block" : undefined
+                  }
+                >
+                  <button
+                    type="button"
+                    onClick={() => setActiveIndex(index)}
+                    aria-label={`Tampilkan foto ke-${index + 1}`}
+                    aria-current={isActive}
+                    className={`relative block aspect-[4/3] w-full overflow-hidden bg-surface transition-opacity ${
+                      isActive
+                        ? "ring-2 ring-accent"
+                        : "opacity-80 hover:opacity-100"
+                    }`}
+                  >
+                    <Image
+                      src={src}
+                      alt=""
+                      fill
+                      sizes="(max-width: 640px) 25vw, 10vw"
+                      className="object-cover"
+                    />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+
+          <div className="mt-4 flex justify-center">
+            <button
+              type="button"
+              onClick={openGrid}
+              className="bg-accent px-4 py-2 text-xs font-bold uppercase tracking-wide text-secondary transition-colors hover:bg-accent-dark"
+            >
+              Lihat Semua Foto ({total})
+            </button>
+          </div>
+        </>
       )}
 
       <AnimatePresence>
-        {selectedImage && selectedIndex !== null && (
-          <motion.div
-            role="dialog"
-            aria-modal="true"
-            aria-label={`Tampilan foto ${altText}`}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.15 }}
-            onClick={() => setSelectedIndex(null)}
-            className="fixed inset-0 z-50 flex cursor-zoom-out items-center justify-center bg-black/95 p-4 backdrop-blur-md"
-          >
-            <button
-              type="button"
-              onClick={() => setSelectedIndex(null)}
-              aria-label="Tutup gambar"
-              className="absolute right-5 top-5 z-50 cursor-pointer p-2 text-3xl font-light leading-none text-neutral-400 transition-colors hover:text-white focus:outline-none"
-            >
-              ✕
-            </button>
+        {isGridMounted && (
+          <PhotoGridViewer
+            key="grid"
+            images={images}
+            altText={altText}
+            onSelect={(index) => openDetail(index, "grid")}
+            onClose={closeAll}
+          />
+        )}
 
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="relative flex h-full max-h-[85vh] w-full max-w-6xl items-center justify-center"
-            >
-              {originalLength > 1 && (
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setSelectedIndex((prev) =>
-                      prev !== null
-                        ? (prev - 1 + originalLength) % originalLength
-                        : 0,
-                    );
-                  }}
-                  aria-label="Foto sebelumnya"
-                  className="absolute left-1 z-50 cursor-pointer p-1 text-neutral-400 transition-colors hover:text-white focus:outline-none md:-left-10"
-                >
-                  <svg
-                    aria-hidden="true"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="3.5"
-                    className="h-12 w-8 md:h-16 md:w-10"
-                  >
-                    <path
-                      strokeLinecap="square"
-                      strokeLinejoin="miter"
-                      d="M15 19l-7-7 7-7"
-                    />
-                  </svg>
-                </button>
-              )}
-
-              <figure className="relative m-0 flex h-full w-full items-center justify-center">
-                <Image
-                  src={selectedImage}
-                  alt={`${altText} - foto ke-${selectedIndex + 1}`}
-                  fill
-                  quality={85}
-                  priority
-                  className="select-none object-contain"
-                />
-              </figure>
-
-              {originalLength > 1 && (
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setSelectedIndex((prev) =>
-                      prev !== null ? (prev + 1) % originalLength : 0,
-                    );
-                  }}
-                  aria-label="Foto selanjutnya"
-                  className="absolute right-1 z-50 cursor-pointer p-1 text-neutral-400 transition-colors hover:text-white focus:outline-none md:-right-10"
-                >
-                  <svg
-                    aria-hidden="true"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="3.5"
-                    className="h-12 w-8 md:h-16 md:w-10"
-                  >
-                    <path
-                      strokeLinecap="square"
-                      strokeLinejoin="miter"
-                      d="M9 5l7 7-7 7"
-                    />
-                  </svg>
-                </button>
-              )}
-            </div>
-          </motion.div>
+        {viewer === "detail" && (
+          <PhotoDetailViewer
+            key="detail"
+            images={images}
+            altText={altText}
+            activeIndex={activeIndex}
+            onPrev={showPrev}
+            onNext={showNext}
+            onClose={closeDetail}
+          />
         )}
       </AnimatePresence>
     </section>
@@ -354,141 +513,22 @@ export default function CarDetailContent({
   car,
   children,
 }: CarDetailContentProps) {
-  const [activeTab, setActiveTab] = useState("overview");
-
   const carTitle =
     car.title || `${car.brand} ${car.model} ${car.variant || ""}`.trim();
 
-  const overviewImages: string[] =
-    car.images && car.images.length > 0
-      ? car.images
-      : car.image_url
-        ? [car.image_url]
-        : ["/placeholder-car.png"];
-
-  const exteriorImages = car.exterior_images || [];
-  const interiorImages = car.interior_images || [];
-
-  const combinedGallery = [...exteriorImages, ...interiorImages];
-  const combinedImages =
-    combinedGallery.length > 0 ? combinedGallery : overviewImages;
+  const conditionLabel = CONDITION_LABELS[car.condition] ?? car.condition;
+  const images = getGalleryImages(car);
 
   return (
-    <div className="space-y-12">
-      <section
-        aria-label="Galeri Utama Kendaraan"
-        className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12 lg:gap-12"
-      >
-        <div className="lg:col-span-7">
-          <ImageGallery images={overviewImages} altText={carTitle} />
-        </div>
+    <section
+      aria-label="Galeri dan Informasi Kendaraan"
+      className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12 lg:gap-10"
+    >
+      <div className="lg:col-span-8">
+        <CarGallery images={images} altText={carTitle} badge={conditionLabel} />
+      </div>
 
-        <aside className="lg:col-span-5">{children}</aside>
-      </section>
-
-      <section aria-label="Informasi Detail Kendaraan" className="space-y-8">
-        <nav
-          aria-label="Tab Detail Kendaraan"
-          className="z-20 border-b border-neutral-800 bg-neutral-950 py-3 sm:top-20"
-        >
-          <ul className="scrollbar-none flex touch-pan-x items-center gap-8 overflow-x-auto whitespace-nowrap px-1">
-            {TAB_ITEMS.map((item) => {
-              const isActive = activeTab === item.id;
-              return (
-                <li key={item.id} className="shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab(item.id)}
-                    className={`relative inline-block cursor-pointer py-2 text-xs font-semibold uppercase tracking-[0.15em] transition-colors duration-200 sm:text-sm md:text-base ${
-                      isActive
-                        ? "text-white"
-                        : "text-neutral-400 hover:text-neutral-200"
-                    }`}
-                  >
-                    {item.label}
-                    {isActive && (
-                      <motion.div
-                        layoutId="activeTabIndicator"
-                        className="absolute bottom-0 left-0 right-0 h-[2px] bg-white"
-                        transition={{
-                          type: "spring",
-                          stiffness: 400,
-                          damping: 35,
-                        }}
-                      />
-                    )}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </nav>
-
-        <div className="space-y-12 pt-2">
-          {activeTab === "overview" && (
-            <>
-              <section
-                aria-labelledby="heading-spesifikasi-ringkasan"
-                className="space-y-3 rounded-xs border border-neutral-800 bg-neutral-900 p-6"
-              >
-                <h2
-                  id="heading-spesifikasi-ringkasan"
-                  className="text-base font-bold uppercase tracking-[0.15em] text-white md:text-[20px]"
-                >
-                  Spesifikasi
-                </h2>
-                <p className="whitespace-pre-line text-sm font-normal leading-relaxed tracking-wide text-neutral-300 md:text-base">
-                  {car.description ||
-                    "Belum ada deskripsi spesifikasi tambahan untuk unit ini."}
-                </p>
-              </section>
-
-              <section aria-labelledby="heading-galeri" className="space-y-4">
-                <h2
-                  id="heading-galeri"
-                  className="text-base font-bold uppercase tracking-[0.15em] text-white md:text-[20px]"
-                >
-                  Galeri
-                </h2>
-                <OverviewGalleryCarousel
-                  images={combinedImages}
-                  altText={carTitle}
-                />
-              </section>
-            </>
-          )}
-
-          {activeTab === "spesifikasi" && (
-            <section
-              aria-label="Detail Spesifikasi"
-              className="space-y-3 rounded-xs border border-neutral-800 bg-neutral-900 p-6"
-            >
-              <p className="whitespace-pre-line text-sm font-normal leading-relaxed tracking-wide text-neutral-300 md:text-base">
-                {car.description ||
-                  "Belum ada deskripsi spesifikasi tambahan untuk unit ini."}
-              </p>
-            </section>
-          )}
-
-          {activeTab === "eksterior" && (
-            <section aria-label="Galeri Eksterior" className="space-y-4">
-              <CarImageGrid
-                images={exteriorImages}
-                altText={`${carTitle} Eksterior`}
-              />
-            </section>
-          )}
-
-          {activeTab === "interior" && (
-            <section aria-label="Galeri Interior" className="space-y-4">
-              <CarImageGrid
-                images={interiorImages}
-                altText={`${carTitle} Interior`}
-              />
-            </section>
-          )}
-        </div>
-      </section>
-    </div>
+      <aside className="lg:col-span-4">{children}</aside>
+    </section>
   );
 }
