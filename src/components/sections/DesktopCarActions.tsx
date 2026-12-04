@@ -1,38 +1,95 @@
 "use client";
 
-import { useState, useEffect, FormEvent } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
 import FontAwesomeIcon from "@/components/common/FontAwesomeIcon";
-import { faCalendarCheck, faCar } from "@fortawesome/free-solid-svg-icons";
+import {
+  faCalendarCheck,
+  faCar,
+  faCircleCheck,
+} from "@fortawesome/free-solid-svg-icons";
 import type { Car } from "@/types/cars";
-import { updateCarStatus } from "@/lib/actions/car";
+import type { BookingType } from "@/types/bookings";
+import { useBookingForm } from "@/hooks/useBookingForm";
+import { getMinDateTime } from "@/lib/validations/booking";
 
 interface DesktopCarActionsProps {
   car: Car;
-  whatsappInquireMsg: string;
+  /** Tidak dipakai lagi (pesan WhatsApp dibuat otomatis setelah data tersimpan) */
+  whatsappInquireMsg?: string;
 }
 
-type ModalType = "booking" | "testdrive" | null;
-
-const WHATSAPP_PHONE_NUMBER = "6283120996468";
+type ModalType = BookingType | null;
 
 const ACTION_BUTTON_CLASS =
   "flex cursor-pointer items-center justify-center gap-2.5 bg-accent px-5 py-3.5 text-sm font-bold uppercase tracking-wide text-secondary transition-colors duration-200 hover:bg-accent-dark active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-accent/40 focus-visible:ring-offset-2 disabled:opacity-50";
 
-export default function DesktopCarActions({
-  car,
-  whatsappInquireMsg,
-}: DesktopCarActionsProps) {
-  const router = useRouter();
+const fieldClass = (hasError: boolean) =>
+  `w-full border-b bg-transparent py-2 text-sm text-neutral-900 placeholder:text-neutral-300 transition-colors focus:outline-none ${
+    hasError
+      ? "border-red-500 focus:border-red-600"
+      : "border-neutral-300 focus:border-black"
+  }`;
+
+function Field({
+  id,
+  label,
+  required,
+  error,
+  className,
+  children,
+}: {
+  id: string;
+  label: string;
+  required?: boolean;
+  error?: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className={className}>
+      <label
+        htmlFor={id}
+        className="mb-1 block text-sm font-medium text-neutral-500"
+      >
+        {label}
+        {required && <span className="text-red-500"> *</span>}
+      </label>
+      {children}
+      {error && (
+        <p
+          id={`${id}-error`}
+          role="alert"
+          className="mt-1 text-xs text-red-600"
+        >
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export default function DesktopCarActions({ car }: DesktopCarActionsProps) {
   const [activeModal, setActiveModal] = useState<ModalType>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [datetime, setDatetime] = useState("");
-  const [notes, setNotes] = useState("");
+  const carTitleDisplay = car.title || `${car.brand} ${car.model}`.trim();
+  const mainImageUrl =
+    car.image_url || car.images?.[0] || "/images/car-placeholder.jpg";
 
+  const form = useBookingForm({
+    carId: car.id,
+    carTitle: carTitleDisplay,
+    carPrice: car.price,
+    year: car.year,
+  });
+  const { reset } = form;
+
+  const closeModal = useCallback(() => {
+    setActiveModal(null);
+    reset();
+  }, [reset]);
+
+  // scroll lock
   useEffect(() => {
     document.body.style.overflow = activeModal ? "hidden" : "";
     return () => {
@@ -40,81 +97,17 @@ export default function DesktopCarActions({
     };
   }, [activeModal]);
 
-  const closeModal = () => {
-    setActiveModal(null);
-    setName("");
-    setPhone("");
-    setDatetime("");
-    setNotes("");
-  };
+  // tutup dengan Escape
+  useEffect(() => {
+    if (!activeModal) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") closeModal();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [activeModal, closeModal]);
 
-  const formatDateTime = (dtStr: string) => {
-    if (!dtStr) return "-";
-    const dt = new Date(dtStr);
-    return dt.toLocaleString("id-ID", {
-      dateStyle: "medium",
-      timeStyle: "short",
-    });
-  };
-
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    setIsSubmitting(true);
-
-    try {
-      if (activeModal === "booking") {
-        await updateCarStatus(car.id, "booked");
-        router.refresh();
-      }
-
-      const carName = car.title || `${car.brand} ${car.model}`.trim();
-      const carPrice = car.price
-        ? `Rp ${car.price.toLocaleString("id-ID")}`
-        : "N/A";
-      const formattedSchedule = formatDateTime(datetime);
-
-      let message = "";
-
-      if (activeModal === "booking") {
-        message =
-          `*PERMINTAAN BOOKING KENDARAAN*\n\n` +
-          `*Detail Kendaraan:*\n` +
-          `- Unit: ${carName}\n` +
-          `- Harga: ${carPrice}\n\n` +
-          `*Informasi Pelanggan:*\n` +
-          `- Nama: ${name}\n` +
-          `- No. HP / WhatsApp: ${phone}\n` +
-          `- Perkiraan Kedatangan: ${formattedSchedule}\n` +
-          `- Catatan: ${notes || "-"}`;
-      } else if (activeModal === "testdrive") {
-        message =
-          `*PERMINTAAN TEST DRIVE*\n\n` +
-          `*Detail Kendaraan:*\n` +
-          `- Unit: ${carName}\n\n` +
-          `*Informasi Pemohon:*\n` +
-          `- Nama: ${name}\n` +
-          `- No. HP / WhatsApp: ${phone}\n` +
-          `- Jadwal: ${formattedSchedule}\n` +
-          `- Catatan: ${notes || "-"}`;
-      }
-
-      const waUrl = `https://wa.me/${WHATSAPP_PHONE_NUMBER}?text=${encodeURIComponent(
-        message || whatsappInquireMsg,
-      )}`;
-      window.open(waUrl, "_blank", "noopener,noreferrer");
-
-      closeModal();
-    } catch (err) {
-      console.error("Failed to update status:", err);
-      alert("Gagal mengirim permintaan. Silakan coba lagi.");
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const mainImageUrl =
-    car.image_url || car.images?.[0] || "/images/car-placeholder.jpg";
-  const carTitleDisplay = car.title || `${car.brand} ${car.model}`.trim();
+  const { values, errors, setField } = form;
 
   return (
     <>
@@ -151,9 +144,9 @@ export default function DesktopCarActions({
           open
           aria-modal="true"
           aria-labelledby="modal-title"
-          className="fixed inset-0 z-[100] m-0 flex h-full max-h-none w-full max-w-none items-center justify-center overflow-y-auto border-0 bg-black/60 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-[100] m-0 flex h-full max-h-none w-full max-w-none overflow-y-auto border-0 bg-black/60 p-4 backdrop-blur-xs"
         >
-          <div className="relative w-full max-w-3xl overflow-hidden border border-neutral-200 bg-white text-neutral-800 shadow-2xl">
+          <div className="relative m-auto w-full max-w-3xl overflow-hidden border border-neutral-200 bg-white text-neutral-800 shadow-2xl">
             <header className="flex items-center justify-between border-b border-neutral-200 bg-white px-6 py-4">
               <h2
                 id="modal-title"
@@ -213,97 +206,195 @@ export default function DesktopCarActions({
               </div>
             </article>
 
-            <form
-              onSubmit={handleSubmit}
-              className="space-y-6 bg-white p-6 sm:p-8"
-            >
-              <div>
-                <label
-                  htmlFor="fullName"
-                  className="mb-1 block text-sm font-medium text-neutral-500"
-                >
-                  Nama Lengkap <span className="text-red-500">*</span>
-                </label>
-                <input
-                  id="fullName"
-                  type="text"
-                  required
-                  name="name"
-                  autoComplete="name"
-                  placeholder="Masukkan nama lengkap Anda"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="w-full border-b border-neutral-300 bg-transparent py-2 text-sm text-neutral-900 placeholder:text-neutral-300 transition-colors focus:border-black focus:outline-none"
+            {form.isSuccess ? (
+              <div className="flex flex-col items-center gap-4 bg-white px-6 py-12 text-center sm:px-8">
+                <FontAwesomeIcon
+                  icon={faCircleCheck}
+                  aria-hidden="true"
+                  className="h-14 w-14 text-emerald-500"
                 />
+                <h3 className="text-xl font-bold text-neutral-900">
+                  Permintaan berhasil dikirim
+                </h3>
+                <p className="max-w-md text-sm text-neutral-500">
+                  Tim kami akan segera menghubungi Anda melalui WhatsApp atau
+                  email untuk konfirmasi. Anda juga bisa langsung mengirim
+                  detailnya ke WhatsApp showroom agar lebih cepat diproses.
+                </p>
+                <div className="mt-2 flex flex-wrap items-center justify-center gap-3">
+                  <a
+                    href={form.waUrl ?? "#"}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="cursor-pointer rounded-sm bg-[#0073e6] px-8 py-3 text-sm font-bold uppercase tracking-wide text-white shadow-sm transition-colors hover:bg-[#005bb5]"
+                  >
+                    Lanjut ke WhatsApp
+                  </a>
+                  <button
+                    type="button"
+                    onClick={closeModal}
+                    className="cursor-pointer rounded-sm border border-neutral-300 px-8 py-3 text-sm font-bold uppercase tracking-wide text-neutral-700 transition-colors hover:bg-neutral-100"
+                  >
+                    Tutup
+                  </button>
+                </div>
               </div>
+            ) : (
+              <form
+                noValidate
+                onSubmit={(e) => form.submit(e, activeModal)}
+                className="space-y-6 bg-white p-6 sm:p-8"
+              >
+                <div className="grid gap-6 sm:grid-cols-2">
+                  <Field
+                    id="fullName"
+                    label="Nama Lengkap"
+                    required
+                    error={errors.name}
+                  >
+                    <input
+                      id="fullName"
+                      type="text"
+                      name="name"
+                      autoComplete="name"
+                      placeholder="Masukkan nama lengkap Anda"
+                      value={values.name}
+                      onChange={(e) => setField("name", e.target.value)}
+                      aria-invalid={!!errors.name}
+                      aria-describedby={
+                        errors.name ? "fullName-error" : undefined
+                      }
+                      className={fieldClass(!!errors.name)}
+                    />
+                  </Field>
 
-              <div>
-                <label
-                  htmlFor="phoneNumber"
-                  className="mb-1 block text-sm font-medium text-neutral-500"
-                >
-                  No. Telepon / WhatsApp <span className="text-red-500">*</span>
-                </label>
-                <input
-                  id="phoneNumber"
-                  type="tel"
+                  <Field
+                    id="phoneNumber"
+                    label="No. Telepon / WhatsApp"
+                    required
+                    error={errors.phone}
+                  >
+                    <input
+                      id="phoneNumber"
+                      type="tel"
+                      inputMode="tel"
+                      name="phone"
+                      autoComplete="tel"
+                      placeholder="+62 812 3456 7890"
+                      value={values.phone}
+                      onChange={(e) => setField("phone", e.target.value)}
+                      aria-invalid={!!errors.phone}
+                      aria-describedby={
+                        errors.phone ? "phoneNumber-error" : undefined
+                      }
+                      className={fieldClass(!!errors.phone)}
+                    />
+                  </Field>
+
+                  <Field
+                    id="emailAddress"
+                    label="Email"
+                    required
+                    error={errors.email}
+                  >
+                    <input
+                      id="emailAddress"
+                      type="email"
+                      name="email"
+                      autoComplete="email"
+                      placeholder="nama@email.com"
+                      value={values.email}
+                      onChange={(e) => setField("email", e.target.value)}
+                      aria-invalid={!!errors.email}
+                      aria-describedby={
+                        errors.email ? "emailAddress-error" : undefined
+                      }
+                      className={fieldClass(!!errors.email)}
+                    />
+                  </Field>
+
+                  <Field
+                    id="scheduleDateTime"
+                    label={
+                      activeModal === "booking"
+                        ? "Jadwal Kedatangan"
+                        : "Jadwal Test Drive"
+                    }
+                    required
+                    error={errors.datetime}
+                  >
+                    <input
+                      id="scheduleDateTime"
+                      type="datetime-local"
+                      min={getMinDateTime()}
+                      value={values.datetime}
+                      onChange={(e) => setField("datetime", e.target.value)}
+                      aria-invalid={!!errors.datetime}
+                      aria-describedby={
+                        errors.datetime ? "scheduleDateTime-error" : undefined
+                      }
+                      className={`${fieldClass(!!errors.datetime)} text-neutral-700`}
+                    />
+                  </Field>
+                </div>
+
+                <Field
+                  id="addressText"
+                  label="Alamat Lengkap"
                   required
-                  name="phone"
-                  autoComplete="tel"
-                  placeholder="+62 812 3456 7890"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  className="w-full border-b border-neutral-300 bg-transparent py-2 text-sm text-neutral-900 placeholder:text-neutral-300 transition-colors focus:border-black focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="scheduleDateTime"
-                  className="mb-1 block text-sm font-medium text-neutral-500"
+                  error={errors.address}
                 >
-                  {activeModal === "booking"
-                    ? "Jadwal Kedatangan"
-                    : "Jadwal Test Drive"}{" "}
-                  <span className="text-red-500">*</span>
-                </label>
-                <input
-                  id="scheduleDateTime"
-                  type="datetime-local"
-                  required
-                  value={datetime}
-                  onChange={(e) => setDatetime(e.target.value)}
-                  className="w-full border-b border-neutral-300 bg-transparent py-2 text-sm text-neutral-700 transition-colors focus:border-black focus:outline-none"
-                />
-              </div>
+                  <textarea
+                    id="addressText"
+                    rows={2}
+                    name="address"
+                    autoComplete="street-address"
+                    placeholder="Jalan, nomor rumah, kelurahan, kecamatan, kota"
+                    value={values.address}
+                    onChange={(e) => setField("address", e.target.value)}
+                    aria-invalid={!!errors.address}
+                    aria-describedby={
+                      errors.address ? "addressText-error" : undefined
+                    }
+                    className={`${fieldClass(!!errors.address)} resize-none`}
+                  />
+                </Field>
 
-              <div>
-                <label
-                  htmlFor="notesText"
-                  className="mb-1 block text-sm font-medium text-neutral-500"
-                >
-                  Pesan / Catatan
-                </label>
-                <textarea
+                <Field
                   id="notesText"
-                  rows={2}
-                  placeholder="Tambahkan catatan opsional atau permintaan khusus..."
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  className="w-full resize-none border-b border-neutral-300 bg-transparent py-2 text-sm text-neutral-900 placeholder:text-neutral-300 transition-colors focus:border-black focus:outline-none"
-                />
-              </div>
-
-              <footer className="flex items-center justify-end border-t border-neutral-100 pt-4">
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="cursor-pointer rounded-sm bg-[#0073e6] px-8 py-3 text-sm font-bold uppercase tracking-wide text-white shadow-sm transition-all duration-200 hover:bg-[#005bb5] active:scale-[0.98] focus:outline-none focus:ring-4 focus:ring-[#0073e6]/40 focus:ring-offset-2 disabled:opacity-50"
+                  label="Pesan / Catatan"
+                  error={errors.notes}
                 >
-                  {isSubmitting ? "Memproses..." : "Kirim"}
-                </button>
-              </footer>
-            </form>
+                  <textarea
+                    id="notesText"
+                    rows={2}
+                    placeholder="Tambahkan catatan opsional atau permintaan khusus..."
+                    value={values.notes}
+                    onChange={(e) => setField("notes", e.target.value)}
+                    className={`${fieldClass(!!errors.notes)} resize-none`}
+                  />
+                </Field>
+
+                {form.serverError && (
+                  <p
+                    role="alert"
+                    className="border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+                  >
+                    {form.serverError}
+                  </p>
+                )}
+
+                <footer className="flex items-center justify-end border-t border-neutral-100 pt-4">
+                  <button
+                    type="submit"
+                    disabled={form.isSubmitting}
+                    className="cursor-pointer rounded-sm bg-[#0073e6] px-8 py-3 text-sm font-bold uppercase tracking-wide text-white shadow-sm transition-all duration-200 hover:bg-[#005bb5] active:scale-[0.98] focus:outline-none focus:ring-4 focus:ring-[#0073e6]/40 focus:ring-offset-2 disabled:opacity-50"
+                  >
+                    {form.isSubmitting ? "Memproses..." : "Kirim"}
+                  </button>
+                </footer>
+              </form>
+            )}
           </div>
         </dialog>
       )}

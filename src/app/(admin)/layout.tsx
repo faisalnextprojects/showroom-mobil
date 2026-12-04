@@ -4,11 +4,11 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { IconDefinition } from "@fortawesome/fontawesome-svg-core";
 import {
-  faCar,
-  faGauge,
-  faPlus,
-  faGear,
-  faRightFromBracket,
+  faCarSide,
+  faCirclePlus,
+  faCalendarCheck,
+  faCommentDots,
+  faArrowRightFromBracket,
   faHouse,
 } from "@fortawesome/free-solid-svg-icons";
 import { createClient } from "@/lib/supabase/client";
@@ -23,10 +23,14 @@ interface AdminNavItem {
 const LOGIN_PATH = "/admin/login";
 
 const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
-  { href: "/admin/dashboard", label: "Dashboard", icon: faGauge },
-  { href: "/admin/cars", label: "Katalog Mobil", icon: faCar },
-  { href: "/admin/cars/new", label: "Tambah Mobil", icon: faPlus },
-  { href: "/admin/settings", label: "Pengaturan", icon: faGear },
+  { href: "/admin/cars", label: "Katalog Mobil", icon: faCarSide },
+  { href: "/admin/cars/new", label: "Tambah Mobil", icon: faCirclePlus },
+  {
+    href: "/admin/settings",
+    label: "Booking & Test Drive",
+    icon: faCalendarCheck,
+  },
+  { href: "/admin/dashboard", label: "No Sales", icon: faCommentDots },
 ];
 
 const FOOTER_BUTTON_CLASS =
@@ -71,6 +75,7 @@ export default function AdminLayout({
                 <Link
                   key={item.href}
                   href={item.href}
+                  title={item.label}
                   aria-current={isActive ? "page" : undefined}
                   className={`flex items-center justify-center gap-3 rounded-md px-3 py-4 text-[13px] font-semibold transition-colors active:scale-[0.98] md:justify-start ${
                     isActive
@@ -80,7 +85,8 @@ export default function AdminLayout({
                 >
                   <FontAwesomeIcon
                     icon={item.icon}
-                    className={`h-3.5 w-3.5 ${
+                    aria-hidden="true"
+                    className={`h-4 w-4 shrink-0 ${
                       isActive ? "text-white" : "text-muted"
                     }`}
                   />
@@ -96,7 +102,11 @@ export default function AdminLayout({
             href="/cars"
             className={`${FOOTER_BUTTON_CLASS} bg-blue-600 text-white hover:bg-blue-700`}
           >
-            <FontAwesomeIcon icon={faHouse} className="h-3.5 w-3.5" />
+            <FontAwesomeIcon
+              icon={faHouse}
+              aria-hidden="true"
+              className="h-4 w-4 shrink-0"
+            />
             <span className="hidden md:inline">Beranda</span>
           </Link>
 
@@ -106,8 +116,9 @@ export default function AdminLayout({
             className={`${FOOTER_BUTTON_CLASS} cursor-pointer bg-second text-primary hover:brightness-90`}
           >
             <FontAwesomeIcon
-              icon={faRightFromBracket}
-              className="h-3.5 w-3.5"
+              icon={faArrowRightFromBracket}
+              aria-hidden="true"
+              className="h-4 w-4 shrink-0"
             />
             <span className="hidden md:inline">Logout</span>
           </button>

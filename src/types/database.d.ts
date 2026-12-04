@@ -1,4 +1,5 @@
 import { CarStatus, ConditionType, FuelType, TransmissionType } from "./cars";
+import type { BookingStatus, BookingType } from "./bookings";
 
 export type Json =
   | string
@@ -89,6 +90,68 @@ export interface Database {
         };
         Relationships: [];
       };
+      bookings: {
+        Row: {
+          id: string;
+          car_id: string | null;
+          car_title: string;
+          car_price: number | null;
+          car_image: string | null;
+          type: BookingType;
+          status: BookingStatus;
+          customer_name: string;
+          customer_phone: string;
+          customer_email: string;
+          customer_address: string;
+          schedule_at: string;
+          notes: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          car_id?: string | null;
+          car_title: string;
+          car_price?: number | null;
+          car_image?: string | null;
+          type: BookingType;
+          status?: BookingStatus;
+          customer_name: string;
+          customer_phone: string;
+          customer_email: string;
+          customer_address: string;
+          schedule_at: string;
+          notes?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          car_id?: string | null;
+          car_title?: string;
+          car_price?: number | null;
+          car_image?: string | null;
+          type?: BookingType;
+          status?: BookingStatus;
+          customer_name?: string;
+          customer_phone?: string;
+          customer_email?: string;
+          customer_address?: string;
+          schedule_at?: string;
+          notes?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "bookings_car_id_fkey";
+            columns: ["car_id"];
+            isOneToOne: false;
+            referencedRelation: "cars";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
     };
     Views: {
       [_ in never]: never;
@@ -100,9 +163,23 @@ export interface Database {
         };
         Returns: void;
       };
+      create_booking: {
+        Args: {
+          p_car_id: string;
+          p_type: BookingType;
+          p_name: string;
+          p_phone: string;
+          p_email: string;
+          p_address: string;
+          p_schedule: string;
+          p_notes?: string | null;
+        };
+        Returns: string;
+      };
     };
     Enums: {
-      [_ in never]: never;
+      booking_type: BookingType;
+      booking_status: BookingStatus;
     };
     CompositeTypes: {
       [_ in never]: never;
