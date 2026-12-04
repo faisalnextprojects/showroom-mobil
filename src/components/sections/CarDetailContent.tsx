@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { AnimatePresence, motion } from "framer-motion";
-import { CONDITION_LABELS, type Car } from "@/types/cars";
+import type { Car, ConditionType } from "@/types/cars";
+import CarBadge from "@/components/sections/CarBadge"; // sesuaikan path jika berbeda
 
 interface CarDetailContentProps {
   car: Car;
@@ -13,7 +14,7 @@ interface CarDetailContentProps {
 interface CarGalleryProps {
   images: string[];
   altText: string;
-  badge?: string;
+  condition?: ConditionType;
 }
 
 interface IconProps {
@@ -305,7 +306,7 @@ function PhotoDetailViewer({
   );
 }
 
-function CarGallery({ images, altText, badge }: CarGalleryProps) {
+function CarGallery({ images, altText, condition }: CarGalleryProps) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [viewer, setViewer] = useState<ViewerMode>("none");
   const [detailReturnTo, setDetailReturnTo] = useState<DetailReturnTo>("none");
@@ -362,31 +363,28 @@ function CarGallery({ images, altText, badge }: CarGalleryProps) {
 
   return (
     <section aria-label={`Galeri foto ${altText}`}>
-      <figure
-        {...swipe}
-        className="relative m-0 aspect-[4/3] overflow-hidden bg-surface sm:aspect-[16/9]"
-      >
-        <button
-          type="button"
-          onClick={() => openDetail(activeIndex, "none")}
-          aria-label="Perbesar foto"
-          className="absolute inset-0 cursor-zoom-in"
-        >
-          <Image
-            src={images[activeIndex]}
-            alt={`${altText} - foto ke-${activeIndex + 1}`}
-            fill
-            priority={activeIndex === 0}
-            sizes="(max-width: 1024px) 100vw, 66vw"
-            className="object-cover"
-          />
-        </button>
+      <figure {...swipe} className="relative m-0 aspect-[4/3] sm:aspect-[16/9]">
+        {/* Clipping foto dipindah ke wrapper ini supaya badge boleh keluar dari tepi gambar */}
+        <div className="absolute inset-0 overflow-hidden bg-surface">
+          <button
+            type="button"
+            onClick={() => openDetail(activeIndex, "none")}
+            aria-label="Perbesar foto"
+            className="absolute inset-0 cursor-zoom-in"
+          >
+            <Image
+              src={images[activeIndex]}
+              alt={`${altText} - foto ke-${activeIndex + 1}`}
+              fill
+              priority={activeIndex === 0}
+              sizes="(max-width: 1024px) 100vw, 66vw"
+              className="object-cover"
+            />
+          </button>
+        </div>
 
-        {badge && (
-          <span className="pointer-events-none absolute left-0 top-0 bg-secondary py-3 pl-5 pr-10 text-base font-medium uppercase text-white [clip-path:polygon(0_0,100%_0,calc(100%-16px)_100%,0_100%)] sm:text-lg">
-            {badge}
-          </span>
-        )}
+        {/* Badge kondisi: lebih ke atas dan lipatannya keluar dari tepi kiri gambar */}
+        {condition && <CarBadge condition={condition} overhang />}
 
         <div className="absolute right-0 top-0 flex">
           <button
@@ -516,7 +514,6 @@ export default function CarDetailContent({
   const carTitle =
     car.title || `${car.brand} ${car.model} ${car.variant || ""}`.trim();
 
-  const conditionLabel = CONDITION_LABELS[car.condition] ?? car.condition;
   const images = getGalleryImages(car);
 
   return (
@@ -525,7 +522,11 @@ export default function CarDetailContent({
       className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12 lg:gap-10"
     >
       <div className="lg:col-span-8">
-        <CarGallery images={images} altText={carTitle} badge={conditionLabel} />
+        <CarGallery
+          images={images}
+          altText={carTitle}
+          condition={car.condition}
+        />
       </div>
 
       <aside className="lg:col-span-4">{children}</aside>

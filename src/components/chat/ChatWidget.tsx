@@ -96,7 +96,7 @@ const quickActions: ChatAction[] = QUICK_REPLIES.map((prompt) => ({
 const GREETING_MESSAGE: ChatMessage = {
   id: 0,
   role: "bot",
-  text: `Halo! Saya asisten virtual ${SHOWROOM.name}. Saya bisa membantu mencarikan mobil, mengecek stok dan harga, atau memberikan kontak showroom. Mau cari mobil apa?`,
+  text: `Halo! Saya asisten virtual Anda, nama Saya ${SHOWROOM.name}. Saya bisa membantu mencarikan mobil, mengecek stok dan harga, atau memberikan kontak showroom. Mau cari mobil apa?`,
   actions: quickActions,
 };
 
@@ -1156,12 +1156,12 @@ export default function ChatWidget() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 16 }}
             transition={{ duration: 0.2 }}
-            className="fixed bottom-[5.5rem] right-4 z-[45] flex h-[min(70vh,600px)] w-[calc(100vw-2rem)] flex-col overflow-hidden border border-line bg-surface shadow-2xl sm:bottom-[6.5rem] sm:right-6 sm:w-[24rem]"
+            className="fixed bottom-40 right-4 z-[45] flex h-[min(70vh,600px)] w-[calc(100vw-2rem)] flex-col overflow-hidden border border-line bg-surface shadow-2xl sm:bottom-[6.5rem] sm:right-6 sm:w-[24rem]"
           >
             <header className="flex items-center justify-between gap-3 border-b-4 border-accent bg-secondary px-4 py-3 text-primary">
               <div className="min-w-0">
                 <h2 className="truncate text-sm font-extrabold uppercase italic tracking-[0.15em] text-accent">
-                  Asisten Mobil
+                  Tanya Mobi
                 </h2>
                 <p className="truncate text-[11px] text-primary/80">
                   Cari mobil, harga, dan kontak showroom
@@ -1288,14 +1288,14 @@ export default function ChatWidget() {
         onClick={toggleOpen}
         aria-expanded={isOpen}
         aria-label={isOpen ? "Tutup chat" : "Buka chat asisten mobil"}
-        className="fixed bottom-4 right-4 z-[45] flex h-14 cursor-pointer items-center justify-center gap-2 bg-accent px-4 text-secondary shadow-lg transition-colors hover:bg-accent-dark focus:outline-none focus:ring-2 focus:ring-secondary focus:ring-offset-2 sm:bottom-6 sm:right-6"
+        className="fixed bottom-24 right-4 z-[45] flex h-14 cursor-pointer items-center justify-center gap-2 bg-accent px-4 text-secondary shadow-lg transition-colors hover:bg-accent-dark focus:outline-none focus:ring-2 focus:ring-secondary focus:ring-offset-2 sm:bottom-6 sm:right-6"
       >
         <FontAwesomeIcon
           icon={isOpen ? faXmark : faCommentDots}
           style={{ width: "1.25rem", height: "1.25rem" }}
         />
         <span className="hidden text-xs font-extrabold uppercase italic tracking-wider sm:inline">
-          {isOpen ? "Tutup" : "Tanya Mobil"}
+          {isOpen ? "Tutup" : "Tanya Mobi"}
         </span>
       </button>
     </>

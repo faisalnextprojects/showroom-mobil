@@ -1,8 +1,8 @@
 import { notFound } from "next/navigation";
 import { unstable_cache } from "next/cache";
 import Image from "next/image";
-import Link from "next/link";
 import { createPublicClient } from "@/lib/supabase/public";
+import Breadcrumb from "@/components/common/Breadcrumb"; // sesuaikan path jika berbeda
 import CarDetailContent from "@/components/sections/CarDetailContent";
 import DetailSectionNav, {
   type DetailSectionLink,
@@ -220,38 +220,27 @@ export default async function CarDetailPage({ params }: CarDetailPageProps) {
 
   return (
     <main className="min-h-screen bg-surface text-ink">
-      <div className="bg-primary pb-10 pt-20 sm:pt-24 lg:pt-28">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <nav aria-label="Breadcrumb" className="py-4">
-            <ol className="flex items-center gap-2 text-sm">
-              <li className="shrink-0">
-                <Link
-                  href="/cars"
-                  className="font-bold uppercase text-secondary underline underline-offset-2 hover:text-secondary-dark"
-                >
-                  Beranda
-                </Link>
-              </li>
-              <li aria-hidden="true" className="shrink-0 text-muted">
-                ›
-              </li>
-              <li className="shrink-0">
-                <Link
-                  href="/cars/inventor"
-                  className="font-bold uppercase text-secondary underline underline-offset-2 hover:text-secondary-dark"
-                >
-                  Inventaris
-                </Link>
-              </li>
-              <li aria-hidden="true" className="shrink-0 text-muted">
-                ›
-              </li>
-              <li aria-current="page" className="min-w-0 truncate text-muted">
-                {carTitle}
-              </li>
-            </ol>
-          </nav>
+      {/* Spacer setinggi navbar (menggantikan pt-20 / sm:pt-24 / lg:pt-28 yang dulu ada di wrapper) */}
+      <div aria-hidden="true" className="h-20 bg-primary sm:h-24 lg:h-28" />
 
+      {/*
+        Breadcrumb ini anak langsung <main> (bukan di dalam container kecil),
+        sehingga sticky bertahan sampai halaman habis.
+        top-20 = tinggi navbar di mobile; ubah ke top-0 jika navbar tidak fixed.
+      */}
+      <Breadcrumb
+        stickyOnMobile
+        stickyTopClassName="top-20"
+        className="bg-primary py-3 md:py-4"
+        items={[
+          { label: "Beranda", href: "/cars" },
+          { label: "Inventaris", href: "/cars/inventor" },
+          { label: carTitle },
+        ]}
+      />
+
+      <div className="bg-primary pb-10">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <CarDetailContent car={car}>
             <article className="space-y-5">
               <header className="space-y-1">

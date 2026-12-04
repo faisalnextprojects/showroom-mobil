@@ -13,7 +13,7 @@ export interface ShowroomInfo {
 }
 
 export const SHOWROOM: ShowroomInfo = {
-  name: "ZN AUTOCAR",
+  name: "Mobi",
   whatsappNumber: "6283120996468",
   phoneDisplay: "+62 831-2099-6468",
   address: "", // contoh: "Jl. Contoh No. 1, Jakarta"
