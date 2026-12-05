@@ -40,8 +40,8 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   title: {
-    default: "ZN AUTOCAR | SHOWROOM",
-    template: "%s | AutoHigh",
+    default: "ZN AutoCar Showroom",
+    template: "%s | ZNAUTOCAR",
   },
   description:
     "Temukan mobil pilihan terbaik dengan penawaran harga OTR transparan dan jaminan kondisi unit terawat.",

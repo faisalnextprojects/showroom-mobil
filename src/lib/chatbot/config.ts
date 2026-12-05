@@ -529,6 +529,7 @@ export const CAR_CATEGORIES: CarCategory[] = [
       "McLaren",
       "Jaguar",
       "Lexus",
+      "Suzuki",
     ],
   },
 ];

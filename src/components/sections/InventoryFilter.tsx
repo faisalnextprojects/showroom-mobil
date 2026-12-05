@@ -25,6 +25,7 @@ const BRAND_OPTIONS = [
   "McLaren",
   "Jaguar",
   "Subaru",
+  "Suzuki",
 ];
 
 const CONDITION_OPTIONS = [

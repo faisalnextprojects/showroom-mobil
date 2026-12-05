@@ -48,6 +48,7 @@ export const BRAND_CARDS = [
   { name: "Lexus", slug: "lexus", image: "/images/brands/lexus.png" },
   { name: "Honda", slug: "honda", image: "/images/brands/honda.png" },
   { name: "Toyota", slug: "toyota", image: "/images/brands/toyota.png" },
+  { name: "Suzuki", slug: "suzuki", image: "/images/brands/suzuki.png" },
 ];
 
 export default function BrandsMegaMenu() {

@@ -48,6 +48,7 @@ const BRANDS = [
   "Mazda",
   "Nissan",
   "Mitsubishi",
+  "Suzuki",
 ] as const;
 
 const STATUS_OPTIONS: { value: CarStatus; label: string }[] = [

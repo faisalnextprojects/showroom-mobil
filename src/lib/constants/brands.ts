@@ -22,6 +22,7 @@ export const BRANDS = [
   "Mazda",
   "Nissan",
   "Mitsubishi",
+   "Suzuki",
 ] as const;
 
 export type Brand = (typeof BRANDS)[number];

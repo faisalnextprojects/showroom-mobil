@@ -1,42 +1,57 @@
-import Image from "next/image";
 import Link from "next/link";
 import { unstable_cache } from "next/cache";
 import { createPublicClient } from "@/lib/supabase/public";
 import { INVENTORY_PATH } from "@/lib/inventory";
-import type { Car } from "@/types/cars";
+import BrandLogo from "./BrandLogo";
 
 const SHOWCASE_LIMIT = 4;
+const POPULAR_BRANDS_LIMIT = 8;
 const SHOWROOM_NAME = "AutoHigh";
 
-type ShowcaseCar = Pick<
-  Car,
-  "id" | "slug" | "title" | "brand" | "image_url" | "images"
->;
+const BRAND_LOGO_DIR = "/assets/images/brands";
+const BRAND_LOGO_EXT = "png";
 
-// Daftar mobil di-cache 1 jam, pengacakan dilakukan di luar cache
-// supaya urutannya berganti setiap halaman dimuat.
-const getAllCars = unstable_cache(
-  async (): Promise<ShowcaseCar[]> => {
+type ShowcaseBrand = {
+  brand: string;
+  count: number;
+};
+
+const getAllBrands = unstable_cache(
+  async (): Promise<ShowcaseBrand[]> => {
     const supabase = createPublicClient();
 
     const { data, error } = await supabase
       .from("cars")
-      .select("id, slug, title, brand, image_url, images")
-      .in("status", ["available", "booked"])
-      .order("created_at", { ascending: false });
+      .select("brand")
+      .in("status", ["available", "booked"]);
 
     if (error) {
-      console.error("Failed to fetch showcase cars:", error.message);
+      console.error("Failed to fetch showcase brands:", error.message);
       return [];
     }
 
-    return (data ?? []) as unknown as ShowcaseCar[];
+    const grouped = new Map<string, ShowcaseBrand>();
+
+    for (const row of (data ?? []) as { brand: string | null }[]) {
+      const name = row.brand?.trim();
+      if (!name) continue;
+
+      const key = name.toLowerCase();
+      const existing = grouped.get(key);
+
+      if (existing) {
+        existing.count += 1;
+      } else {
+        grouped.set(key, { brand: name, count: 1 });
+      }
+    }
+
+    return Array.from(grouped.values());
   },
-  ["showcase-cars"],
+  ["showcase-brands"],
   { revalidate: 3600, tags: ["cars"] },
 );
 
-// Fisher-Yates, tidak mengubah array asli
 function shuffle<T>(items: T[]): T[] {
   const result = [...items];
   for (let i = result.length - 1; i > 0; i--) {
@@ -46,70 +61,76 @@ function shuffle<T>(items: T[]): T[] {
   return result;
 }
 
-function getCoverImage(car: ShowcaseCar): string | null {
-  return car.image_url || car.images?.[0] || null;
+function formatList(items: string[]): string {
+  if (items.length <= 1) return items[0] ?? "";
+  if (items.length === 2) return `${items[0]} dan ${items[1]}`;
+  return `${items.slice(0, -1).join(", ")}, dan ${items[items.length - 1]}`;
 }
 
-function ShowcaseCarTile({ car }: { car: ShowcaseCar }) {
-  const coverImage = getCoverImage(car);
+function getBrandSlug(brand: string): string {
+  return brand
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
 
+function getBrandLogo(brand: string): string {
+  return `${BRAND_LOGO_DIR}/${getBrandSlug(brand)}.${BRAND_LOGO_EXT}`;
+}
+
+function ShowcaseBrandTile({ item }: { item: ShowcaseBrand }) {
   return (
     <li>
       <Link
-        href={`/cars/${car.slug}`}
-        className="group flex h-full overflow-hidden border border-secondary bg-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        href={`${INVENTORY_PATH}?brand=${encodeURIComponent(item.brand)}`}
+        aria-label={`Lihat semua mobil ${item.brand}`}
+        className="group flex w-full overflow-hidden border-2 border-secondary bg-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       >
-        <span className="flex w-10 shrink-0 rotate-180 items-center justify-center bg-secondary px-1 text-xs font-black uppercase tracking-wider text-primary [writing-mode:vertical-rl] sm:w-16 sm:text-sm">
-          {car.brand}
+        <span className="flex w-10 shrink-0 items-center justify-center overflow-hidden bg-secondary py-3 text-primary sm:w-14">
+          <span className="max-h-full rotate-180 truncate whitespace-nowrap text-sm font-black uppercase tracking-wider [writing-mode:vertical-rl] sm:text-lg">
+            {item.brand}
+          </span>
         </span>
 
-        <figure className="relative m-0 aspect-4/3 flex-1 overflow-hidden bg-neutral-100">
-          {coverImage ? (
-            <Image
-              src={coverImage}
-              alt={car.title}
-              fill
-              sizes="(max-width: 640px) 40vw, (max-width: 1024px) 30vw, 20vw"
-              className="origin-center translate-x-[10%] scale-125 object-cover transition-transform duration-500 ease-out group-hover:translate-x-0"
-            />
-          ) : (
-            <div className="flex h-full items-center justify-center text-xs font-medium text-neutral-400">
-              Foto belum tersedia
-            </div>
-          )}
-
-          <figcaption className="absolute inset-x-0 bottom-0 truncate bg-linear-to-t from-neutral-950/80 to-transparent px-3 pb-2 pt-6 text-xs font-bold text-white">
-            {car.title}
-          </figcaption>
-        </figure>
+        <span className="relative aspect-square min-w-0 flex-1 overflow-hidden bg-linear-to-b from-neutral-50 to-neutral-200">
+          <BrandLogo
+            src={getBrandLogo(item.brand)}
+            brand={item.brand}
+            sizes="(max-width: 640px) 45vw, (max-width: 1024px) 40vw, 20vw"
+          />
+        </span>
       </Link>
     </li>
   );
 }
 
 export default async function ShowcaseCars() {
-  const allCars = await getAllCars();
+  const allBrands = await getAllBrands();
 
-  if (allCars.length === 0) return null;
+  if (allBrands.length === 0) return null;
 
-  const showcaseCars = shuffle(allCars).slice(0, SHOWCASE_LIMIT);
+  const showcaseBrands = shuffle(allBrands).slice(0, SHOWCASE_LIMIT);
+
+  const popularBrandNames = [...allBrands]
+    .sort((a, b) => b.count - a.count)
+    .slice(0, POPULAR_BRANDS_LIMIT)
+    .map((item) => item.brand);
 
   return (
     <section
       aria-labelledby="showcase-cars-heading"
       className="bg-surface py-16 sm:py-10"
     >
-      {/* Lebar container sama dengan Navbar */}
       <div className="mx-auto w-full max-w-[1400px] px-4 sm:px-8 lg:px-12">
         <div className="grid bg-primary shadow-sm lg:grid-cols-2">
           <ul className="grid list-none grid-cols-2 gap-3 p-4 sm:gap-4 sm:p-8 lg:p-12">
-            {showcaseCars.map((car) => (
-              <ShowcaseCarTile key={car.id} car={car} />
+            {showcaseBrands.map((item) => (
+              <ShowcaseBrandTile key={item.brand} item={item} />
             ))}
           </ul>
 
           <div className="relative flex flex-col justify-center bg-secondary p-8 text-primary sm:p-10 lg:p-16">
-            {/* Panah penunjuk ke grid mobil (hanya desktop) */}
             <span
               aria-hidden="true"
               className="absolute left-0 top-1/2 hidden size-0 -translate-x-full -translate-y-1/2 border-y-14 border-r-16 border-y-transparent border-r-secondary lg:block"
@@ -119,25 +140,23 @@ export default async function ShowcaseCars() {
               id="showcase-cars-heading"
               className="text-2xl font-extrabold uppercase leading-tight tracking-tight sm:text-3xl"
             >
-              What are the most popular classic car makes and models?
+              Apa saja merk dan model mobil yang paling dicari?
             </h2>
             <div aria-hidden="true" className="mb-6 mt-4 h-1 w-40 bg-accent" />
 
             <div className="space-y-4 text-base leading-relaxed">
               <p>
-                Our most commonly sold vehicles in order of popularity based on
-                sales volume are the Ford Mustang, Chevrolet Camaro, Corvette,
-                Chevelle, Chevy C10 Truck, Bel Air, F-100, Firebird, Impala,
-                Chevy 3100 Truck, Nova, Thunderbird, Cutlass, El Camino, GTO and
-                the list goes on.
+                Kendaraan yang paling banyak kami tawarkan, berdasarkan jumlah
+                mobil yang tersedia, berasal dari merk{" "}
+                {formatList(popularBrandNames)}, dan masih banyak lagi.
               </p>
               <p>
-                If you&rsquo;ve never purchased a classic car, starting with a
-                popular make and model can be a safe route for your first
-                purchase. At the very least, you can trust {SHOWROOM_NAME} to
-                consign your first classic car and ideally sell it for you
-                quickly if you decide you want to buy a different classic car
-                the second time.
+                Jika Anda belum pernah membeli mobil, memulai dari merk dan
+                model yang populer bisa menjadi langkah yang aman untuk
+                pembelian pertama. Setidaknya, Anda bisa mempercayakan{" "}
+                {SHOWROOM_NAME} untuk menjualkan mobil pertama Anda, dan
+                idealnya menjualnya dengan cepat jika suatu saat Anda ingin
+                berganti ke mobil lain.
               </p>
             </div>
 
@@ -145,7 +164,7 @@ export default async function ShowcaseCars() {
               href={INVENTORY_PATH}
               className="mt-8 inline-block self-start bg-accent px-6 py-4 text-sm font-extrabold uppercase italic tracking-wider text-secondary transition-colors hover:bg-accent-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
-              View all popular vehicles
+              Lihat semua mobil
             </Link>
           </div>
         </div>

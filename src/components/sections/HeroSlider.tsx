@@ -72,6 +72,7 @@ export default function HeroSlider() {
                 <option value="Honda">Honda</option>
                 <option value="Hyundai">Hyundai</option>
                 <option value="BMW">BMW</option>
+                <option value="SUZUKI">Suzuki</option>
               </select>
             </div>
 

@@ -42,6 +42,7 @@ const BRANDS = [
   "Mazda",
   "Nissan",
   "Mitsubishi",
+  "Suzuki",
 ] as const;
 
 const CONDITION_VALUES: ConditionType[] = ["New", "Used", "Exclusive"];
