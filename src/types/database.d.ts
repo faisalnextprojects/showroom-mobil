@@ -25,6 +25,11 @@ export interface Database {
           mileage: number | null;
           transmission: TransmissionType;
           fuel_type: FuelType;
+          owner_count: number | null;
+          plate_code: string | null;
+          city: string | null;
+          seats: number | null;
+          engine_cc: number | null;
           price: number;
           discount_price: number | null;
           image_url: string | null;
@@ -50,6 +55,11 @@ export interface Database {
           mileage?: number | null;
           transmission: TransmissionType;
           fuel_type: FuelType;
+          owner_count?: number | null;
+          plate_code?: string | null;
+          city?: string | null;
+          seats?: number | null;
+          engine_cc?: number | null;
           price: number;
           discount_price?: number | null;
           image_url?: string | null;
@@ -75,6 +85,11 @@ export interface Database {
           mileage?: number | null;
           transmission?: TransmissionType;
           fuel_type?: FuelType;
+          owner_count?: number | null;
+          plate_code?: string | null;
+          city?: string | null;
+          seats?: number | null;
+          engine_cc?: number | null;
           price?: number;
           discount_price?: number | null;
           image_url?: string | null;
@@ -162,6 +177,18 @@ export interface Database {
           car_id: string;
         };
         Returns: void;
+      };
+      update_car_details: {
+        Args: {
+          p_car_id: string;
+          p_owner_count?: number | null;
+          p_plate_code?: string | null;
+          p_city?: string | null;
+          p_seats?: number | null;
+          p_engine_cc?: number | null;
+          p_features?: string[];
+        };
+        Returns: Database["public"]["Tables"]["cars"]["Row"];
       };
       create_booking: {
         Args: {

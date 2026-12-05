@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { unstable_cache } from "next/cache";
 import Image from "next/image";
 import { createPublicClient } from "@/lib/supabase/public";
-import Breadcrumb from "@/components/common/Breadcrumb"; // sesuaikan path jika berbeda
+import Breadcrumb from "@/components/common/Breadcrumb";
 import CarDetailContent from "@/components/sections/CarDetailContent";
 import DetailSectionNav, {
   type DetailSectionLink,
@@ -10,6 +10,7 @@ import DetailSectionNav, {
 import MobileStickyBar from "@/components/common/MobileStickyBar";
 import DesktopCarActions from "@/components/sections/DesktopCarActions";
 import { CONDITION_LABELS, FUEL_LABELS, type Car } from "@/types/cars";
+import { formatEngine, formatOwner, formatSeats } from "@/lib/car-details";
 
 interface CarDetailPageProps {
   params: Promise<{ slug: string }>;
@@ -30,6 +31,11 @@ interface PhotoSectionProps {
   title: string;
   images: string[];
   altText: string;
+}
+
+interface FeatureSectionProps {
+  id: string;
+  features: string[];
 }
 
 const UUID_REGEX =
@@ -140,6 +146,38 @@ function PhotoSection({ id, title, images, altText }: PhotoSectionProps) {
   );
 }
 
+function FeatureSection({ id, features }: FeatureSectionProps) {
+  if (features.length === 0) return null;
+
+  return (
+    <section
+      id={id}
+      aria-labelledby={`${id}-heading`}
+      className="scroll-mt-32 space-y-4"
+    >
+      <h2 id={`${id}-heading`} className={SECTION_HEADING_CLASS}>
+        Fitur
+      </h2>
+      <ul className="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
+        {features.map((feature) => (
+          <li
+            key={feature}
+            className="flex items-center gap-3 border-b border-line py-2 text-base text-ink"
+          >
+            <span
+              aria-hidden="true"
+              className="flex h-5 w-5 shrink-0 items-center justify-center bg-accent text-xs font-bold text-secondary"
+            >
+              ✓
+            </span>
+            {feature}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export default async function CarDetailPage({ params }: CarDetailPageProps) {
   const resolvedParams = await params;
   const rawParam = decodeURIComponent(resolvedParams.slug);
@@ -182,6 +220,11 @@ export default async function CarDetailPage({ params }: CarDetailPageProps) {
     ? `${Number(car.mileage).toLocaleString("id-ID")} km`
     : "-";
 
+  const ownerLabel = formatOwner(car.owner_count);
+  const plateLabel = car.plate_code?.toUpperCase() || null;
+  const seatsLabel = formatSeats(car.seats);
+  const engineLabel = formatEngine(car.engine_cc);
+
   const whatsappInquireMsg = encodeURIComponent(
     `Halo, saya tertarik dengan ${carTitle} (${car.year}). Mohon informasi detailnya.`,
   );
@@ -192,6 +235,8 @@ export default async function CarDetailPage({ params }: CarDetailPageProps) {
     { label: "Jarak Tempuh", value: mileageLabel },
     { label: "Transmisi", value: car.transmission },
     { label: "Bahan Bakar", value: fuelLabel },
+    { label: "Mesin", value: engineLabel },
+    { label: "Pemilik", value: ownerLabel },
   ];
 
   const fullSpecs: SpecItem[] = [
@@ -203,13 +248,20 @@ export default async function CarDetailPage({ params }: CarDetailPageProps) {
     { label: "Jarak Tempuh", value: mileageLabel },
     { label: "Transmisi", value: car.transmission },
     { label: "Bahan Bakar", value: fuelLabel },
+    { label: "Kapasitas Mesin", value: engineLabel },
+    { label: "Jumlah Kursi", value: seatsLabel },
+    { label: "Pemilik", value: ownerLabel },
+    { label: "Plat Nomor", value: plateLabel },
+    { label: "Kota", value: car.city },
   ];
 
   const exteriorImages = car.exterior_images ?? [];
   const interiorImages = car.interior_images ?? [];
+  const features = car.features ?? [];
 
   const sectionLinks: DetailSectionLink[] = [
     { id: "deskripsi", label: "Deskripsi" },
+    ...(features.length > 0 ? [{ id: "fitur", label: "Fitur" }] : []),
     ...(exteriorImages.length > 0
       ? [{ id: "eksterior", label: "Eksterior" }]
       : []),
@@ -220,14 +272,8 @@ export default async function CarDetailPage({ params }: CarDetailPageProps) {
 
   return (
     <main className="min-h-screen bg-surface text-ink">
-      {/* Spacer setinggi navbar (menggantikan pt-20 / sm:pt-24 / lg:pt-28 yang dulu ada di wrapper) */}
       <div aria-hidden="true" className="h-20 bg-primary sm:h-24 lg:h-28" />
 
-      {/*
-        Breadcrumb ini anak langsung <main> (bukan di dalam container kecil),
-        sehingga sticky bertahan sampai halaman habis.
-        top-20 = tinggi navbar di mobile; ubah ke top-0 jika navbar tidak fixed.
-      */}
       <Breadcrumb
         stickyOnMobile
         stickyTopClassName="top-20"
@@ -250,6 +296,12 @@ export default async function CarDetailPage({ params }: CarDetailPageProps) {
                 <h1 className="text-2xl font-bold uppercase leading-tight text-secondary sm:text-3xl">
                   {carTitle}
                 </h1>
+                {car.city && (
+                  <p className="text-sm text-muted">
+                    Lokasi unit:{" "}
+                    <span className="text-secondary">{car.city}</span>
+                  </p>
+                )}
               </header>
 
               <section
@@ -261,9 +313,9 @@ export default async function CarDetailPage({ params }: CarDetailPageProps) {
                     {formatRupiah(finalPrice)}
                   </p>
                   {hasDiscount && (
-                    <p className="text-sm text-muted line-through">
+                    <del className="text-sm text-muted">
                       {formatRupiah(rawPrice)}
-                    </p>
+                    </del>
                   )}
                 </div>
 
@@ -322,6 +374,8 @@ export default async function CarDetailPage({ params }: CarDetailPageProps) {
                   "Belum ada deskripsi tambahan untuk unit ini. Hubungi kami untuk informasi lebih lanjut."}
               </p>
             </section>
+
+            <FeatureSection id="fitur" features={features} />
 
             <PhotoSection
               id="eksterior"

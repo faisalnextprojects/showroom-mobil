@@ -7,9 +7,10 @@ export type FuelType = "Petrol" | "Diesel" | "Hybrid" | "Electric";
 
 export type CarStatus = "available" | "booked" | "sold" | "reserved";
 
+export type OwnerCount = 1 | 2 | 3 | 4;
+
 export const CONDITION_OPTIONS: ConditionType[] = ["New", "Used", "Exclusive"];
 
-// Label tampilan di UI (nilai di database tetap New / Used / Exclusive)
 export const CONDITION_LABELS: Record<ConditionType, string> = {
   New: "Baru",
   Used: "Bekas",
@@ -48,6 +49,11 @@ export interface Car {
   mileage?: number | string | null;
   transmission: TransmissionType;
   fuel_type: FuelType;
+  owner_count?: number | null;
+  plate_code?: string | null;
+  city?: string | null;
+  seats?: number | null;
+  engine_cc?: number | null;
   price: number;
   discount_price?: number | null;
   image_url?: string | null;
@@ -61,3 +67,8 @@ export interface Car {
   created_at: string;
   updated_at: string;
 }
+
+export type CarPayload = Omit<
+  Car,
+  "id" | "views" | "created_at" | "updated_at"
+>;

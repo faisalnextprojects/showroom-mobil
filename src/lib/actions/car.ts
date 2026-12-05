@@ -11,9 +11,22 @@ import type {
 } from "@/types/cars";
 import type { Database } from "@/types/database";
 
+interface CarDetailColumns {
+  owner_count?: number | null;
+  plate_code?: string | null;
+  city?: string | null;
+  seats?: number | null;
+  engine_cc?: number | null;
+  features?: string[] | null;
+}
+
 type CarRow = Database["public"]["Tables"]["cars"]["Row"];
 type CarInsert = Database["public"]["Tables"]["cars"]["Insert"];
 type CarUpdate = Database["public"]["Tables"]["cars"]["Update"];
+
+const MAX_FEATURES = 40;
+const MAX_FEATURE_LENGTH = 40;
+const MAX_CITY_LENGTH = 60;
 
 const getAnonSupabase = () =>
   createPublicClient<Database>(
@@ -21,7 +34,7 @@ const getAnonSupabase = () =>
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
   );
 
-export interface CreateCarInput {
+export interface CreateCarInput extends CarDetailColumns {
   title: string;
   brand: string;
   model: string;
@@ -45,6 +58,71 @@ export interface CreateCarInput {
 
 export type UpdateCarInput = Partial<CreateCarInput>;
 
+function toPositiveInt(value: number | null | undefined, max: number) {
+  if (typeof value !== "number" || !Number.isFinite(value)) return null;
+  const rounded = Math.round(value);
+  return rounded > 0 && rounded <= max ? rounded : null;
+}
+
+function toOwnerCount(value: number | null | undefined) {
+  return toPositiveInt(value, 4);
+}
+
+function toSeats(value: number | null | undefined) {
+  return toPositiveInt(value, 60);
+}
+
+function toEngineCc(value: number | null | undefined) {
+  return toPositiveInt(value, 20000);
+}
+
+function toPlateCode(value: string | null | undefined) {
+  const code = value?.trim().toUpperCase();
+  return code && /^[A-Z]{1,2}$/.test(code) ? code : null;
+}
+
+function toCity(value: string | null | undefined) {
+  const city = value?.replace(/\s+/g, " ").trim().slice(0, MAX_CITY_LENGTH);
+  return city || null;
+}
+
+function toFeatures(value: string[] | null | undefined) {
+  const seen = new Set<string>();
+  const result: string[] = [];
+
+  for (const item of value ?? []) {
+    if (typeof item !== "string") continue;
+
+    const feature = item
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, MAX_FEATURE_LENGTH);
+    const key = feature.toLowerCase();
+
+    if (!feature || seen.has(key)) continue;
+
+    seen.add(key);
+    result.push(feature);
+
+    if (result.length >= MAX_FEATURES) break;
+  }
+
+  return result;
+}
+
+function revalidateCarPages(slugs: (string | null | undefined)[] = []) {
+  updateTag("cars");
+
+  revalidatePath("/admin/cars");
+  revalidatePath("/cars");
+  revalidatePath("/cars/[slug]", "page");
+  revalidatePath("/");
+
+  for (const slug of new Set(slugs.filter(Boolean))) {
+    revalidatePath(`/cars/${slug}`);
+  }
+}
+
 export async function createCar(data: CreateCarInput): Promise<void> {
   const supabase = await createClient();
 
@@ -58,6 +136,12 @@ export async function createCar(data: CreateCarInput): Promise<void> {
     condition: data.condition ?? "Used",
     transmission: data.transmission,
     fuel_type: data.fuel_type,
+    owner_count: toOwnerCount(data.owner_count),
+    plate_code: toPlateCode(data.plate_code),
+    city: toCity(data.city),
+    seats: toSeats(data.seats),
+    engine_cc: toEngineCc(data.engine_cc),
+    features: toFeatures(data.features),
     price: data.price,
     discount_price: data.discount_price ?? null,
     description: data.description ?? null,
@@ -68,7 +152,6 @@ export async function createCar(data: CreateCarInput): Promise<void> {
     image_url: data.image_url ?? (data.images?.[0] || null),
     slug: data.slug,
     views: data.views ?? 0,
-    features: null,
   };
 
   const { error } = await supabase.from("cars").insert(payload);
@@ -77,11 +160,7 @@ export async function createCar(data: CreateCarInput): Promise<void> {
     throw new Error(`Gagal menyimpan data unit: ${error.message}`);
   }
 
-  updateTag("cars");
-
-  revalidatePath("/admin/cars");
-  revalidatePath("/cars");
-  revalidatePath("/");
+  revalidateCarPages([data.slug]);
 }
 
 export async function updateCar(
@@ -100,6 +179,20 @@ export async function updateCar(
     ...(data.condition !== undefined && { condition: data.condition }),
     ...(data.transmission !== undefined && { transmission: data.transmission }),
     ...(data.fuel_type !== undefined && { fuel_type: data.fuel_type }),
+    ...(data.owner_count !== undefined && {
+      owner_count: toOwnerCount(data.owner_count),
+    }),
+    ...(data.plate_code !== undefined && {
+      plate_code: toPlateCode(data.plate_code),
+    }),
+    ...(data.city !== undefined && { city: toCity(data.city) }),
+    ...(data.seats !== undefined && { seats: toSeats(data.seats) }),
+    ...(data.engine_cc !== undefined && {
+      engine_cc: toEngineCc(data.engine_cc),
+    }),
+    ...(data.features !== undefined && {
+      features: toFeatures(data.features),
+    }),
     ...(data.price !== undefined && { price: data.price }),
     ...(data.discount_price !== undefined && {
       discount_price: data.discount_price,
@@ -118,19 +211,24 @@ export async function updateCar(
     ...(data.views !== undefined && { views: data.views }),
   };
 
-  const { error } = await supabase.from("cars").update(payload).eq("id", id);
+  const { data: updated, error } = await supabase
+    .from("cars")
+    .update(payload)
+    .eq("id", id)
+    .select("id, slug")
+    .maybeSingle();
 
   if (error) {
     throw new Error(`Gagal memperbarui data unit: ${error.message}`);
   }
 
-  updateTag("cars");
+  if (!updated) {
+    throw new Error(
+      "Data unit tidak berubah. Pastikan unit masih ada dan akun Anda punya izin mengubah tabel cars.",
+    );
+  }
 
-  revalidatePath("/admin/cars");
-  revalidatePath("/cars");
-  revalidatePath(`/cars/${data.slug || id}`);
-  revalidatePath("/cars/[slug]", "page");
-  revalidatePath("/");
+  revalidateCarPages([updated.slug, data.slug, id]);
 }
 
 export async function updateCarStatus(
@@ -145,12 +243,7 @@ export async function updateCarStatus(
     throw new Error(`Gagal memperbarui status unit: ${error.message}`);
   }
 
-  updateTag("cars");
-
-  revalidatePath("/admin/cars");
-  revalidatePath("/cars");
-  revalidatePath("/cars/[slug]", "page");
-  revalidatePath("/");
+  revalidateCarPages();
 }
 
 export async function deleteCar(id: string): Promise<void> {
@@ -162,11 +255,7 @@ export async function deleteCar(id: string): Promise<void> {
     throw new Error(`Gagal menghapus unit: ${error.message}`);
   }
 
-  updateTag("cars");
-
-  revalidatePath("/admin/cars");
-  revalidatePath("/cars");
-  revalidatePath("/");
+  revalidateCarPages();
 }
 
 export async function incrementCarViews(carId: string): Promise<void> {
@@ -199,7 +288,7 @@ export const getTrendingCars = unstable_cache(
     const { data, error } = await supabase
       .from("cars")
       .select("*")
-      .in("status", ["available", "booked"]) // UBAH DI SINI (.eq -> .in)
+      .in("status", ["available", "booked"])
       .order("views", { ascending: false })
       .limit(limit);
 
@@ -214,7 +303,6 @@ export const getTrendingCars = unstable_cache(
   { revalidate: 600, tags: ["cars"] },
 );
 
-
 export async function searchCars(query: string, limit = 5): Promise<CarRow[]> {
   if (!query || query.trim().length === 0) return [];
 
@@ -224,7 +312,9 @@ export async function searchCars(query: string, limit = 5): Promise<CarRow[]> {
   const { data, error } = await supabase
     .from("cars")
     .select("*")
-    .or(`title.ilike.${searchPattern},brand.ilike.${searchPattern},model.ilike.${searchPattern}`)
+    .or(
+      `title.ilike.${searchPattern},brand.ilike.${searchPattern},model.ilike.${searchPattern}`,
+    )
     .in("status", ["available", "booked"])
     .order("created_at", { ascending: false })
     .limit(limit);

@@ -15,6 +15,19 @@ import {
 } from "@/types/cars";
 import { createCar, updateCar } from "@/lib/actions/car";
 import { createClient } from "@/lib/supabase/client";
+import {
+  CITY_SUGGESTIONS,
+  FEATURE_SUGGESTIONS,
+  MAX_FEATURES,
+  MAX_FEATURE_LENGTH,
+  OWNER_OPTIONS,
+  PLATE_GROUPS,
+  SEAT_OPTIONS,
+  hasFeature,
+  normalizeFeature,
+  toOptionalInt,
+  toOptionalText,
+} from "@/lib/car-details";
 import FontAwesomeIcon from "@/components/common/FontAwesomeIcon";
 import { faCloudArrowUp } from "@fortawesome/free-solid-svg-icons";
 
@@ -60,6 +73,11 @@ const LABEL_CLASS = "mb-1.5 block text-xs font-semibold text-neutral-900";
 const MODE_BUTTON_CLASS =
   "rounded px-3 py-1 text-xs font-semibold transition-colors";
 
+const CHIP_CLASS =
+  "inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 py-1 text-xs font-semibold text-neutral-900";
+
+const SUGGESTION_LIMIT = 10;
+
 type ImageCategory = "images" | "exterior_images" | "interior_images";
 type DiscountMode = "fixed" | "percentage";
 
@@ -77,7 +95,9 @@ const calculatePercent = (price: number, cut: number) =>
 
 const normalizeInitialDiscount = (price: number, discount: number) => {
   if (!discount || discount <= 0) return 0;
-  return discount <= 100 && price > 0 ? calculateCut(price, discount) : discount;
+  return discount <= 100 && price > 0
+    ? calculateCut(price, discount)
+    : discount;
 };
 
 const formatRupiah = (value: number) => `Rp ${value.toLocaleString("id-ID")}`;
@@ -158,13 +178,17 @@ function ImageUploader({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-xs font-bold text-neutral-900">
-            {title} <span className="font-semibold text-muted">({images.length})</span>
+            {title}{" "}
+            <span className="font-semibold text-muted">({images.length})</span>
           </h3>
           <p className="text-[11px] text-muted">{description}</p>
         </div>
 
         <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-line bg-primary px-3.5 py-1.5 text-xs font-semibold text-neutral-900 transition-colors hover:border-secondary has-disabled:cursor-not-allowed has-disabled:opacity-50">
-          <FontAwesomeIcon icon={faCloudArrowUp} className="h-3.5 w-3.5 text-secondary" />
+          <FontAwesomeIcon
+            icon={faCloudArrowUp}
+            className="h-3.5 w-3.5 text-secondary"
+          />
           {isUploading ? "Mengunggah..." : "Unggah Foto"}
           <input
             type="file"
@@ -178,9 +202,9 @@ function ImageUploader({
       </div>
 
       {images.length > 0 ? (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
           {images.map((url, index) => (
-            <figure
+            <li
               key={url}
               className="relative aspect-4/3 overflow-hidden rounded-md border border-line bg-primary"
             >
@@ -194,17 +218,153 @@ function ImageUploader({
               <button
                 type="button"
                 onClick={() => onRemove(index)}
+                aria-label={`Hapus ${title} ${index + 1}`}
                 className="absolute right-1.5 top-1.5 rounded bg-primary/95 px-2 py-1 text-[11px] font-semibold text-neutral-900 shadow-xs transition-colors hover:text-second"
               >
                 Hapus
               </button>
-            </figure>
+            </li>
           ))}
-        </div>
+        </ul>
       ) : (
         <p className="rounded-md border border-dashed border-line bg-primary py-6 text-center text-xs text-muted">
           Belum ada foto dalam kategori ini.
         </p>
+      )}
+    </div>
+  );
+}
+
+interface FeatureInputProps {
+  features: string[];
+  onAdd: (value: string) => void;
+  onRemove: (index: number) => void;
+}
+
+function FeatureInput({ features, onAdd, onRemove }: FeatureInputProps) {
+  const [draft, setDraft] = useState("");
+  const [hint, setHint] = useState("");
+
+  const isFull = features.length >= MAX_FEATURES;
+  const suggestions = FEATURE_SUGGESTIONS.filter(
+    (item) => !hasFeature(features, item),
+  ).slice(0, SUGGESTION_LIMIT);
+
+  const submitDraft = (value = draft) => {
+    const feature = normalizeFeature(value);
+
+    if (!feature) {
+      setHint("Ketik nama fitur terlebih dahulu.");
+      return;
+    }
+    if (isFull) {
+      setHint(`Maksimal ${MAX_FEATURES} fitur.`);
+      return;
+    }
+    if (hasFeature(features, feature)) {
+      setHint(`"${feature}" sudah ada di daftar.`);
+      return;
+    }
+
+    onAdd(feature);
+    setDraft("");
+    setHint("");
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      submitDraft();
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <label htmlFor="feature-input" className={LABEL_CLASS}>
+          Tambah Fitur
+        </label>
+        <div className="flex gap-2">
+          <input
+            id="feature-input"
+            type="text"
+            value={draft}
+            list="feature-suggestions"
+            maxLength={MAX_FEATURE_LENGTH}
+            disabled={isFull}
+            onChange={(e) => {
+              setDraft(e.target.value);
+              setHint("");
+            }}
+            onKeyDown={handleKeyDown}
+            placeholder="Contoh: AC, Sunroof, Kamera Mundur"
+            aria-describedby="feature-hint"
+            className={INPUT_CLASS}
+          />
+          <button
+            type="button"
+            onClick={() => submitDraft()}
+            disabled={isFull}
+            className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md bg-accent px-4 text-sm font-bold text-neutral-900 transition-colors hover:bg-accent-dark disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <span aria-hidden="true" className="text-base leading-none">
+              +
+            </span>
+            Tambah
+          </button>
+        </div>
+        <datalist id="feature-suggestions">
+          {FEATURE_SUGGESTIONS.map((item) => (
+            <option key={item} value={item} />
+          ))}
+        </datalist>
+        <p id="feature-hint" className="mt-1.5 text-[11px] text-muted">
+          {hint ||
+            `Tekan Enter atau klik Tambah. ${features.length}/${MAX_FEATURES} fitur.`}
+        </p>
+      </div>
+
+      {features.length > 0 ? (
+        <ul aria-label="Fitur terpilih" className="flex flex-wrap gap-2">
+          {features.map((feature, index) => (
+            <li key={feature} className={CHIP_CLASS}>
+              <span>{feature}</span>
+              <button
+                type="button"
+                onClick={() => onRemove(index)}
+                aria-label={`Hapus fitur ${feature}`}
+                className="cursor-pointer text-muted transition-colors hover:text-second"
+              >
+                ×
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="rounded-md border border-dashed border-line bg-surface py-4 text-center text-xs text-muted">
+          Belum ada fitur yang ditambahkan.
+        </p>
+      )}
+
+      {suggestions.length > 0 && !isFull && (
+        <div>
+          <p className="mb-2 text-[11px] font-semibold text-muted">
+            Saran cepat
+          </p>
+          <ul className="flex flex-wrap gap-1.5">
+            {suggestions.map((item) => (
+              <li key={item}>
+                <button
+                  type="button"
+                  onClick={() => submitDraft(item)}
+                  className="cursor-pointer rounded-md border border-dashed border-line bg-primary px-2.5 py-1 text-xs font-semibold text-muted transition-colors hover:border-secondary hover:text-neutral-900"
+                >
+                  + {item}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </div>
   );
@@ -243,6 +403,10 @@ export default function CarForm({ initialData }: CarFormProps) {
   );
   const [interiorImages, setInteriorImages] = useState<string[]>(
     initialData?.interior_images || [],
+  );
+
+  const [features, setFeatures] = useState<string[]>(
+    initialData?.features || [],
   );
 
   const imageState: Record<
@@ -305,6 +469,18 @@ export default function CarForm({ initialData }: CarFormProps) {
     }
 
     setDiscountPercentValue(calculatePercent(priceValue, discountPriceValue));
+  };
+
+  const handleAddFeature = (value: string) => {
+    setFeatures((prev) =>
+      hasFeature(prev, value) || prev.length >= MAX_FEATURES
+        ? prev
+        : [...prev, value],
+    );
+  };
+
+  const handleRemoveFeature = (index: number) => {
+    setFeatures((prev) => prev.filter((_, i) => i !== index));
   };
 
   const uploadFile = async (file: File) => {
@@ -394,6 +570,12 @@ export default function CarForm({ initialData }: CarFormProps) {
         "New") as ConditionType,
       transmission: formData.get("transmission") as TransmissionType,
       fuel_type: formData.get("fuel_type") as FuelType,
+      owner_count: toOptionalInt(formData.get("owner_count")),
+      plate_code: toOptionalText(formData.get("plate_code")),
+      city: toOptionalText(formData.get("city")),
+      seats: toOptionalInt(formData.get("seats")),
+      engine_cc: toOptionalInt(formData.get("engine_cc")),
+      features,
       description: (formData.get("description") as string) || "",
       status: (formData.get("status") as CarStatus) || "available",
       images,
@@ -418,11 +600,11 @@ export default function CarForm({ initialData }: CarFormProps) {
 
   const renderUploader = (
     category: ImageCategory,
-    title: string,
+    uploaderTitle: string,
     description: string,
   ) => (
     <ImageUploader
-      title={title}
+      title={uploaderTitle}
       description={description}
       images={imageState[category][0]}
       isUploading={uploadingCategory === category}
@@ -526,7 +708,7 @@ export default function CarForm({ initialData }: CarFormProps) {
 
         <FormSection
           title="Spesifikasi Teknis"
-          description="Kondisi, tahun, jarak tempuh, transmisi, dan bahan bakar."
+          description="Kondisi, tahun, jarak tempuh, transmisi, bahan bakar, mesin, dan kursi."
         >
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
             <Field label="Kondisi *">
@@ -557,6 +739,7 @@ export default function CarForm({ initialData }: CarFormProps) {
               <input
                 type="number"
                 name="mileage"
+                min="0"
                 defaultValue={initialData?.mileage || 0}
                 placeholder="0"
                 className={INPUT_CLASS}
@@ -592,7 +775,108 @@ export default function CarForm({ initialData }: CarFormProps) {
                 ))}
               </select>
             </Field>
+
+            <Field label="Kapasitas Mesin">
+              <div className="relative">
+                <input
+                  type="number"
+                  name="engine_cc"
+                  min="0"
+                  step="1"
+                  defaultValue={initialData?.engine_cc ?? ""}
+                  placeholder="1500"
+                  className={`${INPUT_CLASS} pr-10`}
+                />
+                <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-muted">
+                  cc
+                </span>
+              </div>
+            </Field>
+
+            <Field label="Jumlah Kursi">
+              <select
+                name="seats"
+                defaultValue={initialData?.seats ?? ""}
+                className={INPUT_CLASS}
+              >
+                <option value="">Pilih jumlah kursi</option>
+                {SEAT_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
           </div>
+        </FormSection>
+
+        <FormSection
+          title="Kepemilikan & Registrasi"
+          description="Riwayat pemilik, kode plat nomor, dan kota lokasi unit."
+        >
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
+            <Field label="Pemilik">
+              <select
+                name="owner_count"
+                defaultValue={initialData?.owner_count ?? ""}
+                className={INPUT_CLASS}
+              >
+                <option value="">Pilih pemilik</option>
+                {OWNER_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+
+            <Field label="Plat Nomor">
+              <select
+                name="plate_code"
+                defaultValue={initialData?.plate_code ?? ""}
+                className={INPUT_CLASS}
+              >
+                <option value="">Pilih kode plat</option>
+                {PLATE_GROUPS.map((group) => (
+                  <optgroup key={group.island} label={group.island}>
+                    {group.plates.map((plate) => (
+                      <option key={plate.code} value={plate.code}>
+                        {plate.code} - {plate.region}
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
+              </select>
+            </Field>
+
+            <Field label="Kota">
+              <input
+                type="text"
+                name="city"
+                list="city-suggestions"
+                maxLength={60}
+                defaultValue={initialData?.city ?? ""}
+                placeholder="Jakarta Selatan"
+                className={INPUT_CLASS}
+              />
+              <datalist id="city-suggestions">
+                {CITY_SUGGESTIONS.map((city) => (
+                  <option key={city} value={city} />
+                ))}
+              </datalist>
+            </Field>
+          </div>
+        </FormSection>
+
+        <FormSection
+          title="Fitur Unggulan"
+          description="Ketik fitur lalu klik Tambah, misalnya AC, Sunroof, atau Kamera Mundur."
+        >
+          <FeatureInput
+            features={features}
+            onAdd={handleAddFeature}
+            onRemove={handleRemoveFeature}
+          />
         </FormSection>
 
         <FormSection
@@ -622,9 +906,14 @@ export default function CarForm({ initialData }: CarFormProps) {
                 <span className="text-xs font-semibold text-neutral-900">
                   Mode Diskon
                 </span>
-                <div className="flex rounded-md border border-line bg-surface p-0.5">
+                <div
+                  role="group"
+                  aria-label="Mode diskon"
+                  className="flex rounded-md border border-line bg-surface p-0.5"
+                >
                   <button
                     type="button"
+                    aria-pressed={discountMode === "percentage"}
                     onClick={() => handleModeChange("percentage")}
                     className={`${MODE_BUTTON_CLASS} ${
                       discountMode === "percentage"
@@ -636,6 +925,7 @@ export default function CarForm({ initialData }: CarFormProps) {
                   </button>
                   <button
                     type="button"
+                    aria-pressed={discountMode === "fixed"}
                     onClick={() => handleModeChange("fixed")}
                     className={`${MODE_BUTTON_CLASS} ${
                       discountMode === "fixed"
@@ -665,13 +955,12 @@ export default function CarForm({ initialData }: CarFormProps) {
                       %
                     </span>
                   </div>
-                  <input
-                    type="text"
-                    readOnly
+                  <output
                     aria-label="Nominal diskon"
-                    value={formatRupiah(discountPriceValue)}
-                    className={`${INPUT_CLASS} cursor-not-allowed bg-surface text-muted`}
-                  />
+                    className={`${INPUT_CLASS} block cursor-not-allowed bg-surface text-muted`}
+                  >
+                    {formatRupiah(discountPriceValue)}
+                  </output>
                 </div>
               ) : (
                 <input
@@ -703,8 +992,11 @@ export default function CarForm({ initialData }: CarFormProps) {
       </div>
 
       <aside className="lg:sticky lg:top-8">
-        <section className="overflow-hidden rounded-lg border border-line bg-primary shadow-xs">
-          <div className="relative aspect-4/3 bg-surface">
+        <section
+          aria-label="Pratinjau dan publikasi"
+          className="overflow-hidden rounded-lg border border-line bg-primary shadow-xs"
+        >
+          <figure className="relative aspect-4/3 bg-surface">
             {coverImage ? (
               <Image
                 src={coverImage}
@@ -714,11 +1006,11 @@ export default function CarForm({ initialData }: CarFormProps) {
                 className="object-cover"
               />
             ) : (
-              <p className="flex h-full items-center justify-center text-xs text-muted">
+              <figcaption className="flex h-full items-center justify-center text-xs text-muted">
                 Belum ada foto utama
-              </p>
+              </figcaption>
             )}
-          </div>
+          </figure>
 
           <div className="space-y-1 p-4">
             <p className="text-xs font-semibold text-muted">{brand}</p>
@@ -730,9 +1022,7 @@ export default function CarForm({ initialData }: CarFormProps) {
               <div className="space-y-1.5 pt-2">
                 {discountPriceValue > 0 && (
                   <p className="flex items-center gap-2 text-xs">
-                    <span className="text-muted line-through">
-                      {formatRupiah(priceValue)}
-                    </span>
+                    <del className="text-muted">{formatRupiah(priceValue)}</del>
                     <span className="rounded bg-second/10 px-1.5 py-0.5 font-semibold text-second">
                       Hemat {discountPercentValue}%
                     </span>
@@ -742,6 +1032,13 @@ export default function CarForm({ initialData }: CarFormProps) {
                   {formatRupiah(finalNetPrice)}
                 </p>
               </div>
+            )}
+
+            {features.length > 0 && (
+              <p className="pt-2 text-[11px] text-muted">
+                {features.length} fitur: {features.slice(0, 4).join(", ")}
+                {features.length > 4 ? ", ..." : ""}
+              </p>
             )}
           </div>
 
