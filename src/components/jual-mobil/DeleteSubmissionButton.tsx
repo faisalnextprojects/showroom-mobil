@@ -2,6 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import FontAwesomeIcon from "@/components/common/FontAwesomeIcon";
+import { faTrash } from "@fortawesome/free-solid-svg-icons";
 import { deleteSubmission } from "@/lib/actions/submission";
 import { getErrorMessage } from "@/lib/car-form-utils";
 
@@ -35,6 +37,7 @@ export default function DeleteSubmissionButton({
   const [error, setError] = useState("");
 
   const copy = COPY[status];
+  const label = isPending ? copy.busy : copy.label;
 
   const handleClick = () => {
     if (!window.confirm(copy.confirm)) return;
@@ -52,17 +55,23 @@ export default function DeleteSubmissionButton({
   };
 
   return (
-    <div className="space-y-1">
+    <div className="flex flex-col items-end gap-1">
       <button
         type="button"
         onClick={handleClick}
         disabled={isPending}
-        className="cursor-pointer rounded-md border border-line bg-primary px-3 py-1.5 text-xs font-semibold text-neutral-900 transition-colors hover:border-second hover:text-second disabled:cursor-not-allowed disabled:opacity-50"
+        className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border border-red-600 bg-red-600 text-white transition-opacity hover:opacity-90 focus:outline-none active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
+        title={label}
+        aria-label={label}
       >
-        {isPending ? copy.busy : copy.label}
+        <FontAwesomeIcon icon={faTrash} className="h-3.5 w-3.5" />
       </button>
+
       {error && (
-        <p role="alert" className="text-[11px] font-semibold text-second">
+        <p
+          role="alert"
+          className="max-w-40 whitespace-normal text-right text-[11px] font-semibold text-second"
+        >
           {error}
         </p>
       )}

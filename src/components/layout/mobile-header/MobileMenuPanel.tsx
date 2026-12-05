@@ -11,7 +11,8 @@ export interface MobileNavLink {
 
 interface MobileMenuPanelProps {
   links: MobileNavLink[];
-  sellVehicleHref: string;
+  /** null = sembunyikan tombol "Jual Mobil Anda" (mis. seller sudah login). */
+  sellVehicleHref: string | null;
   authHref: string;
   authLabel: string;
   onClose: () => void;
@@ -52,13 +53,15 @@ export default function MobileMenuPanel({
       </nav>
 
       <div className="mt-[26px] flex flex-col gap-[15px]">
-        <Link
-          href={sellVehicleHref}
-          onClick={onClose}
-          className="flex h-[60px] items-center justify-center bg-accent text-[17px] font-bold uppercase italic tracking-wide text-[#004a87] transition-[filter] active:brightness-95"
-        >
-          Jual Mobil Anda
-        </Link>
+        {sellVehicleHref && (
+          <Link
+            href={sellVehicleHref}
+            onClick={onClose}
+            className="flex h-[60px] items-center justify-center bg-accent text-[17px] font-bold uppercase italic tracking-wide text-[#004a87] transition-[filter] active:brightness-95"
+          >
+            Jual Mobil Anda
+          </Link>
+        )}
 
         <Link
           href={authHref}

@@ -55,7 +55,7 @@ export default async function AdminSubmissionsPage({
   return (
     <div className="space-y-6">
       <header className="border-l-4 border-accent pl-3">
-        <h1 className="text-xl font-bold text-neutral-900">
+        <h1 className="text-2xl font-bold tracking-tight text-black">
           Pengajuan Jual Mobil
         </h1>
         <p className="mt-0.5 text-xs text-muted">

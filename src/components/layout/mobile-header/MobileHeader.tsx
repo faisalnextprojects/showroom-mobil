@@ -1,18 +1,27 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import Image from "next/image";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AnimatePresence } from "framer-motion";
+import { MenuIcon, SearchIcon } from "./HeaderIcons";
+import HeaderToggle from "./HeaderToggle";
 import MobileMenuPanel, { type MobileNavLink } from "./MobileMenuPanel";
+import MobileSearchPanel from "./MobileSearchPanel";
+
+type ActivePanel = "idle" | "search" | "menu";
+type TogglePanel = Exclude<ActivePanel, "idle">;
 
 interface MobileHeaderProps {
   links: MobileNavLink[];
+  /** null = sembunyikan tombol "Jual Mobil Anda" (mis. seller sudah login). */
   sellVehicleHref: string | null;
   authHref: string;
   authLabel: string;
 }
+
+const HOME_HREF = "/cars";
 
 export default function MobileHeader({
   links,
@@ -22,88 +31,90 @@ export default function MobileHeader({
 }: MobileHeaderProps) {
   const pathname = usePathname();
 
-  const [isOpen, setIsOpen] = useState(false);
+  const [activePanel, setActivePanel] = useState<ActivePanel>("idle");
   const [prevPathname, setPrevPathname] = useState(pathname);
 
-  // Tutup menu otomatis setiap kali pindah halaman.
+  // Tutup panel otomatis setiap kali pindah halaman.
   if (prevPathname !== pathname) {
     setPrevPathname(pathname);
-    setIsOpen(false);
+    setActivePanel("idle");
   }
 
-  const closeMenu = () => setIsOpen(false);
+  const closePanel = () => setActivePanel("idle");
 
-  // Saat menu terbuka: kunci scroll halaman dan tutup dengan Escape.
+  const togglePanel = (panel: TogglePanel) =>
+    setActivePanel((current) => (current === panel ? "idle" : panel));
+
+  const isMenuOpen = activePanel === "menu";
+
+  // Saat menu terbuka: kunci scroll halaman, lalu kembalikan nilai semula.
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isMenuOpen) return;
 
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
 
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setIsOpen(false);
-    };
-    window.addEventListener("keydown", onKey);
-
     return () => {
       document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", onKey);
     };
-  }, [isOpen]);
+  }, [isMenuOpen]);
+
+  // Escape menutup panel Cari maupun Menu.
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setActivePanel("idle");
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
 
   return (
-    <header className="fixed left-0 top-0 z-50 h-20 w-full bg-primary text-secondary-dark shadow-[0_2px_10px_rgba(0,0,0,0.25)] lg:hidden">
-      <div className="flex h-full items-center justify-between px-4">
+    <header className="fixed left-0 top-0 z-50 w-full lg:hidden">
+      <div className="relative z-20 flex h-20 items-stretch border-b-4 border-[#004a87] bg-white">
+        <HeaderToggle
+          label="Cari"
+          icon={<SearchIcon />}
+          isActive={activePanel === "search"}
+          onClick={() => togglePanel("search")}
+        />
+
         <Link
-          href="/cars"
+          href={HOME_HREF}
+          onClick={closePanel}
           aria-label="Homepage"
-          onClick={closeMenu}
-          className="flex shrink-0 items-center focus:outline-none focus:ring-2 focus:ring-secondary-dark focus:ring-offset-2 focus:ring-offset-primary"
+          className="flex flex-1 items-center justify-center"
         >
-          <figure className="relative m-0 h-10 w-40">
-            <Image
-              src="/images/logo.png"
-              alt="Showroom Logo"
-              fill
-              priority
-              className="object-contain object-left"
-            />
-          </figure>
+          <Image
+            src="/images/logo.png"
+            alt="Showroom Logo"
+            width={180}
+            height={56}
+            priority
+            className="h-auto max-h-12 w-auto object-contain"
+          />
         </Link>
 
-        <button
-          type="button"
-          onClick={() => setIsOpen((prev) => !prev)}
-          aria-expanded={isOpen}
-          aria-label={isOpen ? "Tutup menu" : "Buka menu"}
-          className="-mr-2 flex h-11 w-11 cursor-pointer items-center justify-center focus:outline-none focus:ring-2 focus:ring-secondary-dark"
-        >
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={2}
-            strokeLinecap="round"
-            aria-hidden="true"
-            className="h-7 w-7"
-          >
-            {isOpen ? (
-              <path d="M6 6l12 12M18 6L6 18" />
-            ) : (
-              <path d="M4 7h16M4 12h16M4 17h16" />
-            )}
-          </svg>
-        </button>
+        <HeaderToggle
+          label="Menu"
+          icon={<MenuIcon />}
+          isActive={isMenuOpen}
+          onClick={() => togglePanel("menu")}
+        />
       </div>
 
-      <AnimatePresence>
-        {isOpen && (
+      <AnimatePresence mode="wait">
+        {activePanel === "search" && (
+          <MobileSearchPanel key="search" onClose={closePanel} />
+        )}
+        {isMenuOpen && (
           <MobileMenuPanel
+            key="menu"
             links={links}
             sellVehicleHref={sellVehicleHref}
             authHref={authHref}
             authLabel={authLabel}
-            onClose={closeMenu}
+            onClose={closePanel}
           />
         )}
       </AnimatePresence>

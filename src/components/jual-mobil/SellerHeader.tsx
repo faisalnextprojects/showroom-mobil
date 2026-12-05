@@ -70,7 +70,7 @@ export default function SellerHeader({ name, isAdmin }: SellerHeaderProps) {
           >
             <span
               aria-hidden="true"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-600 text-sm font-bold text-white"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-neutral-200 text-sm font-bold text-neutral-600"
             >
               {getInitials(name)}
             </span>

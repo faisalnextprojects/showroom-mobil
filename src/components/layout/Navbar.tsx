@@ -63,10 +63,11 @@ function buildBrandHints(rows: { brand: string | null }[]): string[] {
     .map(({ label, count }) => `Mobil ${label} Tersedia ${count} Unit`);
 }
 
-/** Tombol akun di navbar menyesuaikan role pengguna. */
+/** Tombol akun di navbar: sudah login (admin / seller) = Dashboard. */
 function getAuthLink(role: UserRole | null) {
-  if (role === "admin") return { href: getHomePath(role), label: "Dashboard" };
-  if (role === "seller") return { href: getHomePath(role), label: "Akun Saya" };
+  if (role === "admin" || role === "seller") {
+    return { href: getHomePath(role), label: "Dashboard" };
+  }
   return { href: LOGIN_PATH, label: "Masuk" };
 }
 
@@ -148,6 +149,10 @@ export default function Navbar() {
   );
 
   const { href: authHref, label: authLabel } = getAuthLink(role);
+
+  // Seller yang sudah login: tombol "Jual Mobil Anda" disembunyikan
+  // karena Dashboard-nya sudah mengarah ke halaman jual mobil.
+  const sellVehicleHref = role === "seller" ? null : SELL_CAR_PATH;
 
   const isNavItemActive = (item: NavItem) =>
     item.condition === undefined
@@ -237,7 +242,7 @@ export default function Navbar() {
     <>
       <MobileHeader
         links={mobileLinks}
-        sellVehicleHref={SELL_CAR_PATH}
+        sellVehicleHref={sellVehicleHref}
         authHref={authHref}
         authLabel={authLabel}
       />
@@ -301,12 +306,14 @@ export default function Navbar() {
           </nav>
 
           <div className="flex w-36 shrink-0 flex-col gap-1">
-            <Link
-              href={SELL_CAR_PATH}
-              className="flex h-8 items-center justify-center bg-accent text-[11px] font-extrabold uppercase italic tracking-wider text-secondary-dark transition-all duration-200 hover:bg-accent-dark focus:outline-none focus:ring-2 focus:ring-accent-dark focus:ring-offset-2 focus:ring-offset-primary active:scale-[0.98]"
-            >
-              Jual Mobil Anda
-            </Link>
+            {sellVehicleHref && (
+              <Link
+                href={sellVehicleHref}
+                className="flex h-8 items-center justify-center bg-accent text-[11px] font-extrabold uppercase italic tracking-wider text-secondary-dark transition-all duration-200 hover:bg-accent-dark focus:outline-none focus:ring-2 focus:ring-accent-dark focus:ring-offset-2 focus:ring-offset-primary active:scale-[0.98]"
+              >
+                Jual Mobil Anda
+              </Link>
+            )}
             <Link
               href={authHref}
               className="flex h-8 items-center justify-center bg-secondary text-[11px] font-extrabold uppercase italic tracking-wider text-primary transition-all duration-200 hover:bg-secondary-dark focus:outline-none focus:ring-2 focus:ring-secondary-dark focus:ring-offset-2 focus:ring-offset-primary active:scale-[0.98]"
