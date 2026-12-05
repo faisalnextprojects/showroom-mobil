@@ -3,12 +3,16 @@
 import { type ConditionType, CONDITION_LABELS } from "@/types/cars";
 
 type BadgeSize = "default" | "compact";
+type BadgePlacement = "overlay" | "static";
 
 interface CarBadgeProps {
   condition: ConditionType;
   size?: BadgeSize;
-  /** True: badge keluar dari tepi kiri gambar (parent wajib `relative` tanpa `overflow-hidden`) */
-  overhang?: boolean;
+  /**
+   * "overlay": menempel di pojok kiri atas gambar (parent wajib `relative`).
+   * "static": ikut alur layout, dipakai untuk menaruh badge tepat di atas foto.
+   */
+  placement?: BadgePlacement;
   className?: string;
 }
 
@@ -18,66 +22,31 @@ const CONDITION_STYLES: Record<ConditionType, string> = {
   Exclusive: "bg-accent text-secondary",
 };
 
-interface SizeStyle {
-  inset: string;
-  overhang: string;
-  label: string;
-  padInset: string;
-  padOverhang: string;
-  fold: string;
-}
-
-const SIZE_STYLES: Record<BadgeSize, SizeStyle> = {
-  default: {
-    inset: "left-0 top-2 sm:top-2.5",
-    overhang: "-left-2 top-1.5 sm:-left-2.5 sm:top-1.5",
-    label: "py-1.5 pr-8 text-sm font-bold sm:py-2 sm:pr-10 sm:text-base",
-    padInset: "pl-5 sm:pl-6",
-    padOverhang: "pl-7 sm:pl-[34px]",
-    fold: "h-2 w-2 sm:h-2.5 sm:w-2.5",
-  },
-  compact: {
-    inset: "left-0 top-2 sm:top-2",
-    overhang: "-left-2 top-1.5 sm:-left-2 sm:top-1.5",
-    label: "py-1.5 pr-7 text-xs font-bold sm:py-1 sm:pr-6 sm:text-xs",
-    padInset: "pl-4 sm:pl-4",
-    padOverhang: "pl-6 sm:pl-6",
-    fold: "h-2 w-2 sm:h-2 sm:w-2",
-  },
+const SIZE_STYLES: Record<BadgeSize, string> = {
+  default:
+    "py-1.5 pl-4 pr-8 text-sm font-bold sm:py-2 sm:pl-5 sm:pr-10 sm:text-base",
+  compact: "py-1.5 pl-3 pr-6 text-xs font-bold sm:py-1 sm:pl-3 sm:pr-6",
 };
 
-// Potongan miring ujung kanan badge
+// Ujung kanan miring: sisi atas lebih panjang dari sisi bawah
 const SLANTED_EDGE =
-  "[clip-path:polygon(0_0,100%_0,calc(100%_-_0.75rem)_72%,calc(100%_-_0.75rem)_100%,0_100%)]";
-
-// Segitiga lipatan
-const FOLD_SHAPE = "[clip-path:polygon(0_0,100%_0,100%_100%)]";
+  "[clip-path:polygon(0_0,100%_0,calc(100%_-_0.75rem)_100%,0_100%)]";
 
 export default function CarBadge({
   condition,
   size = "default",
-  overhang = false,
+  placement = "overlay",
   className = "",
 }: CarBadgeProps) {
-  const sizeStyles = SIZE_STYLES[size];
-  const colorStyles = CONDITION_STYLES[condition];
-
-  const position = overhang ? sizeStyles.overhang : sizeStyles.inset;
-  const padLeft = overhang ? sizeStyles.padOverhang : sizeStyles.padInset;
+  const wrapperClass =
+    placement === "overlay"
+      ? "pointer-events-none absolute left-0 top-0 z-10 flex"
+      : "flex";
 
   return (
-    <div
-      className={`pointer-events-none absolute z-10 flex ${position} ${className}`}
-    >
-      {/* Segitiga lipatan */}
+    <div className={`${wrapperClass} ${className}`}>
       <span
-        aria-hidden="true"
-        className={`absolute left-0 top-full ${sizeStyles.fold} ${FOLD_SHAPE} ${colorStyles} [filter:brightness(0.6)]`}
-      />
-
-      {/* Badge utama */}
-      <span
-        className={`inline-flex items-center uppercase leading-none tracking-wider ${SLANTED_EDGE} ${colorStyles} ${sizeStyles.label} ${padLeft}`}
+        className={`inline-flex items-center uppercase leading-none tracking-wider ${SLANTED_EDGE} ${CONDITION_STYLES[condition]} ${SIZE_STYLES[size]}`}
       >
         {CONDITION_LABELS[condition]}
       </span>

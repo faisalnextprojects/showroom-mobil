@@ -16,8 +16,11 @@ export default async function LoginPage({ searchParams }: PageProps) {
   const redirectTo = next ? getSafeRedirect(next) : null;
 
   if (await getCurrentUser()) {
+    // Tujuan sudah diketahui: tidak perlu query profil sama sekali.
+    if (redirectTo) redirect(redirectTo);
+
     const profile = await getCurrentProfile();
-    redirect(redirectTo ?? getHomePath(profile?.role));
+    redirect(getHomePath(profile?.role));
   }
 
   return (

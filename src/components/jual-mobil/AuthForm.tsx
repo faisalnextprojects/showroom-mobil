@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -21,7 +21,7 @@ interface AuthFormProps {
 const MIN_PASSWORD_LENGTH = 8;
 
 const INPUT_CLASS =
-  "w-full rounded-none border-0 border-b-4 border-[#f8c933] bg-transparent py-3 text-lg text-neutral-900 placeholder-neutral-400 focus:outline-none";
+  "w-full rounded-none border-0 border-b-4 border-secondary-dark bg-transparent py-3 text-lg text-neutral-900 placeholder-neutral-400 focus:outline-none";
 
 const LABEL_CLASS = "block text-base font-semibold text-neutral-900";
 
@@ -94,26 +94,45 @@ export default function AuthForm({ initialMode, redirectTo }: AuthFormProps) {
 
   const isRegister = mode === "register";
 
+  // Prefetch halaman tujuan selagi user mengisi form, supaya pindah halaman
+  // setelah login terasa instan.
+  useEffect(() => {
+    const targets = redirectTo
+      ? [redirectTo]
+      : [getHomePath("admin"), getHomePath("seller")];
+
+    new Set(targets).forEach((target) => router.prefetch(target));
+  }, [redirectTo, router]);
+
   const switchMode = (next: Mode) => {
     setMode(next);
     setErrorMsg(null);
     setNotice(null);
+    setShowPassword(false);
   };
 
   const goAfterAuth = async (userId: string) => {
-    const supabase = createClient();
+    let target: string | null = redirectTo;
 
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("role")
-      .eq("id", userId)
-      .maybeSingle();
+    // Role hanya dicari kalau tidak ada tujuan khusus.
+    if (!target) {
+      const supabase = createClient();
 
-    router.push(redirectTo ?? getHomePath(profile?.role));
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("role")
+        .eq("id", userId)
+        .maybeSingle();
+
+      target = getHomePath(profile?.role);
+    }
+
+    router.replace(target);
     router.refresh();
   };
 
-  const handleLogin = async () => {
+  /** Mengembalikan true jika sedang berpindah halaman. */
+  const handleLogin = async (): Promise<boolean> => {
     const supabase = createClient();
 
     const { data, error } = await supabase.auth.signInWithPassword({
@@ -126,9 +145,11 @@ export default function AuthForm({ initialMode, redirectTo }: AuthFormProps) {
     }
 
     await goAfterAuth(data.user.id);
+    return true;
   };
 
-  const handleRegister = async () => {
+  /** Mengembalikan true jika sedang berpindah halaman. */
+  const handleRegister = async (): Promise<boolean> => {
     const name = fullName.replace(/\s+/g, " ").trim();
     const normalizedPhone = normalizePhone(phone);
 
@@ -162,13 +183,15 @@ export default function AuthForm({ initialMode, redirectTo }: AuthFormProps) {
     if (!data.session || !data.user) {
       setMode("login");
       setPassword("");
+      setShowPassword(false);
       setNotice(
         "Pendaftaran berhasil. Kami mengirim tautan konfirmasi ke email Anda. Setelah dikonfirmasi, silakan masuk.",
       );
-      return;
+      return false;
     }
 
     await goAfterAuth(data.user.id);
+    return true;
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -177,12 +200,16 @@ export default function AuthForm({ initialMode, redirectTo }: AuthFormProps) {
     setErrorMsg(null);
     setNotice(null);
 
+    let isNavigating = false;
+
     try {
-      await (isRegister ? handleRegister() : handleLogin());
+      isNavigating = await (isRegister ? handleRegister() : handleLogin());
     } catch (err: unknown) {
       setErrorMsg(err instanceof Error ? err.message : "Terjadi kesalahan.");
     } finally {
-      setIsLoading(false);
+      // Saat berpindah halaman, tombol tetap "Memproses..." sampai halaman
+      // berganti, jadi tidak terlihat seperti macet.
+      if (!isNavigating) setIsLoading(false);
     }
   };
 
@@ -192,7 +219,7 @@ export default function AuthForm({ initialMode, redirectTo }: AuthFormProps) {
         <Link
           href="/cars"
           aria-label="Kembali ke halaman utama"
-          className="inline-block p-2 text-neutral-900 transition-colors duration-300 hover:text-[#f8c933]"
+          className="inline-block p-2 text-neutral-900 transition-colors duration-300 hover:text-neutral-500"
         >
           <svg
             viewBox="0 0 24 24"
@@ -220,39 +247,16 @@ export default function AuthForm({ initialMode, redirectTo }: AuthFormProps) {
           />
         </header>
 
-        <div
-          role="tablist"
-          aria-label="Masuk atau daftar"
-          className="mb-8 grid grid-cols-2 border-b border-neutral-200"
-        >
-          {(
-            [
-              ["login", "Masuk"],
-              ["register", "Daftar"],
-            ] as const
-          ).map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              role="tab"
-              aria-selected={mode === value}
-              onClick={() => switchMode(value)}
-              className={`-mb-px cursor-pointer border-b-4 py-3 text-base font-bold transition-colors ${
-                mode === value
-                  ? "border-[#f8c933] text-neutral-900"
-                  : "border-transparent text-neutral-400 hover:text-neutral-700"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
+        <div className="mb-8 text-center">
+          <h1 className="text-3xl font-bold text-neutral-900">
+            {isRegister ? "Daftar" : "Masuk"}
+          </h1>
+          <p className="mt-2 text-sm text-neutral-500">
+            {isRegister
+              ? "Buat akun untuk menjual mobil."
+              : "Masuk untuk mengajukan penjualan mobil."}
+          </p>
         </div>
-
-        <p className="mb-8 text-center text-sm text-neutral-500">
-          {isRegister
-            ? "Buat akun untuk menjual mobil Anda lewat showroom kami."
-            : "Masuk untuk mengajukan atau memantau penjualan mobil Anda."}
-        </p>
 
         <form onSubmit={handleSubmit} className="space-y-8">
           {notice && (
@@ -280,7 +284,7 @@ export default function AuthForm({ initialMode, redirectTo }: AuthFormProps) {
                 label="Nama Lengkap"
                 value={fullName}
                 onChange={setFullName}
-                placeholder="Nama sesuai KTP"
+                placeholder="Nama Lengkap"
                 autoComplete="name"
               />
               <TextField
@@ -290,7 +294,7 @@ export default function AuthForm({ initialMode, redirectTo }: AuthFormProps) {
                 inputMode="tel"
                 value={phone}
                 onChange={setPhone}
-                placeholder="0812 3456 7890"
+                placeholder="Nomor Telpon atau Whatsapp"
                 autoComplete="tel"
               />
             </>
@@ -303,7 +307,7 @@ export default function AuthForm({ initialMode, redirectTo }: AuthFormProps) {
             inputMode="email"
             value={email}
             onChange={setEmail}
-            placeholder="nama@email.com"
+            placeholder="Alamat Email"
             autoComplete="email"
           />
 
@@ -347,7 +351,7 @@ export default function AuthForm({ initialMode, redirectTo }: AuthFormProps) {
           <button
             type="submit"
             disabled={isLoading}
-            className="w-full cursor-pointer rounded-xl bg-[#f8c933] py-4 text-xl font-bold text-neutral-900 transition-all duration-300 hover:brightness-95 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+            className="w-full cursor-pointer rounded-xl bg-secondary-dark py-4 text-xl font-bold text-primary transition-all duration-300 hover:bg-secondary active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isLoading
               ? "Memproses..."
@@ -356,6 +360,17 @@ export default function AuthForm({ initialMode, redirectTo }: AuthFormProps) {
                 : "Masuk"}
           </button>
         </form>
+
+        <p className="mt-8 text-center text-sm text-neutral-500">
+          {isRegister ? "Sudah punya akun?" : "Belum punya akun?"}{" "}
+          <button
+            type="button"
+            onClick={() => switchMode(isRegister ? "login" : "register")}
+            className="cursor-pointer font-bold text-neutral-900 underline underline-offset-4 transition-colors hover:text-neutral-500"
+          >
+            {isRegister ? "Masuk" : "Daftar"}
+          </button>
+        </p>
       </main>
     </div>
   );

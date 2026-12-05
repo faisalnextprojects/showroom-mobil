@@ -331,11 +331,11 @@ export default function CarCard({ car, variant = "default" }: CarCardProps) {
               className={imageClassName}
               unoptimized={isDataImage}
             />
-          </figure>
 
-          {car.condition && showPromotions && (
-            <CarBadge condition={car.condition} size="compact" />
-          )}
+            {car.condition && showPromotions && (
+              <CarBadge condition={car.condition} size="compact" />
+            )}
+          </figure>
 
           <footer className="flex h-9 items-center justify-center gap-1.5 border-t-2 border-accent px-2">
             {showDiscount && (
@@ -372,11 +372,11 @@ export default function CarCard({ car, variant = "default" }: CarCardProps) {
             className={imageClassName}
             unoptimized={isDataImage}
           />
-        </figure>
 
-        {car.condition && showPromotions && (
-          <CarBadge condition={car.condition} />
-        )}
+          {car.condition && showPromotions && (
+            <CarBadge condition={car.condition} />
+          )}
+        </figure>
 
         <div className="flex flex-1 flex-col px-2 pb-2.5 sm:px-2.5 sm:pb-3">
           <header className={styles.header}>

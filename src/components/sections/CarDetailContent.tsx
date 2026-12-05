@@ -13,6 +13,8 @@ interface CarDetailContentProps {
 
 interface CarGalleryProps {
   images: string[];
+  /** Gambar (exterior/interior) yang tetap boleh di-zoom lewat klik + cursor magnifier saat hover */
+  hoverZoomImages: string[];
   altText: string;
   condition?: ConditionType;
 }
@@ -23,6 +25,7 @@ interface IconProps {
 
 interface PhotoGridViewerProps {
   images: string[];
+  hoverZoomImages: string[];
   altText: string;
   onSelect: (index: number) => void;
   onClose: () => void;
@@ -44,6 +47,8 @@ const PLACEHOLDER_IMAGE = "/placeholder-car.png";
 const MAX_THUMBNAILS = 16;
 const MOBILE_THUMBNAILS = 8;
 const SWIPE_THRESHOLD_PX = 50;
+/** Jumlah gambar di kiri/kanan gambar aktif yang di-preload di galeri utama */
+const PRELOAD_RANGE = 2;
 
 const MAIN_IMAGE_SIZES =
   "(max-width: 1024px) 100vw, (max-width: 1280px) 62vw, 800px";
@@ -51,9 +56,10 @@ const THUMBNAIL_SIZES =
   "(max-width: 640px) 25vw, (max-width: 1024px) 12vw, 100px";
 const GRID_IMAGE_SIZES =
   "(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw";
-const DETAIL_IMAGE_SIZES = "(max-width: 1024px) 100vw, 1200px";
+const DETAIL_IMAGE_SIZES = "(max-width: 1024px) 100vw, 1024px";
 const DETAIL_IMAGE_WIDTH = 1600;
 const DETAIL_IMAGE_HEIGHT = 1067;
+const DETAIL_IMAGE_QUALITY = 85;
 
 const FADE_MOTION = {
   initial: { opacity: 0 },
@@ -71,6 +77,10 @@ const ROUND_BUTTON_CLASS =
 const GALLERY_PREV_CLASS = `${ROUND_BUTTON_CLASS} absolute left-3 top-1/2 z-10 -translate-y-1/2 sm:-left-4`;
 const GALLERY_NEXT_CLASS = `${ROUND_BUTTON_CLASS} absolute right-3 top-1/2 z-10 -translate-y-1/2 sm:-right-4`;
 
+/** Badge kondisi versi besar khusus halaman detail */
+const DETAIL_BADGE_CLASS =
+  "[&>span]:py-1.5 [&>span]:pl-4 [&>span]:pr-8 [&>span]:text-sm [&>span]:[clip-path:polygon(0_0,100%_0,calc(100%_-_0.75rem)_100%,0_100%)] sm:[&>span]:py-2 sm:[&>span]:pl-5 sm:[&>span]:pr-10 sm:[&>span]:text-base";
+
 const GRID_ICON_POSITIONS = [2, 9.5, 17];
 
 function CloseIcon({ className }: IconProps) {
@@ -80,7 +90,7 @@ function CloseIcon({ className }: IconProps) {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth={4.5}
+      strokeWidth={6}
       strokeLinecap="round"
       className={className}
     >
@@ -157,21 +167,37 @@ function ZoomIcon({ className }: IconProps) {
   );
 }
 
-function getGalleryImages(car: Car): string[] {
+function getGalleryData(car: Car): {
+  images: string[];
+  hoverZoomImages: string[];
+} {
   const coverImages = car.images?.length
     ? car.images
     : car.image_url
       ? [car.image_url]
       : [];
 
-  const merged = [
-    ...coverImages,
+  const exteriorInteriorImages = [
     ...(car.exterior_images ?? []),
     ...(car.interior_images ?? []),
   ].filter(Boolean);
 
+  const merged = [...coverImages, ...exteriorInteriorImages].filter(Boolean);
   const unique = Array.from(new Set(merged));
-  return unique.length > 0 ? unique : [PLACEHOLDER_IMAGE];
+
+  return {
+    images: unique.length > 0 ? unique : [PLACEHOLDER_IMAGE],
+    hoverZoomImages: exteriorInteriorImages,
+  };
+}
+
+/** Index di sekitar `index` (wrap-around) yang perlu di-preload */
+function getNearbyIndexes(index: number, total: number): number[] {
+  const result = new Set<number>();
+  for (let offset = -PRELOAD_RANGE; offset <= PRELOAD_RANGE; offset++) {
+    result.add((((index + offset) % total) + total) % total);
+  }
+  return Array.from(result);
 }
 
 function useSwipe(onNext: () => void, onPrev: () => void) {
@@ -196,6 +222,7 @@ function useSwipe(onNext: () => void, onPrev: () => void) {
 
 function PhotoGridViewer({
   images,
+  hoverZoomImages,
   altText,
   onSelect,
   onClose,
@@ -221,24 +248,30 @@ function PhotoGridViewer({
       </button>
 
       <ul className="grid grid-cols-1 gap-0.5 sm:grid-cols-2 lg:grid-cols-3">
-        {images.map((src, index) => (
-          <li key={src}>
-            <button
-              type="button"
-              onClick={() => onSelect(index)}
-              aria-label={`Buka foto ke-${index + 1} dari ${images.length}`}
-              className="relative block aspect-[3/2] w-full cursor-zoom-in overflow-hidden bg-surface focus:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-accent"
-            >
-              <Image
-                src={src}
-                alt=""
-                fill
-                sizes={GRID_IMAGE_SIZES}
-                className="object-cover transition-opacity duration-200 hover:opacity-90"
-              />
-            </button>
-          </li>
-        ))}
+        {images.map((src, index) => {
+          const allowHoverZoom = hoverZoomImages.includes(src);
+
+          return (
+            <li key={src}>
+              <button
+                type="button"
+                onClick={() => onSelect(index)}
+                aria-label={`Buka foto ke-${index + 1} dari ${images.length}`}
+                className={`relative block aspect-[3/2] w-full overflow-hidden bg-surface focus:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-accent ${
+                  allowHoverZoom ? "cursor-zoom-in" : "cursor-pointer"
+                }`}
+              >
+                <Image
+                  src={src}
+                  alt=""
+                  fill
+                  sizes={GRID_IMAGE_SIZES}
+                  className="object-cover transition-opacity duration-200 hover:opacity-90"
+                />
+              </button>
+            </li>
+          );
+        })}
       </ul>
     </motion.div>
   );
@@ -256,6 +289,14 @@ export function PhotoDetailViewer({
   const total = images.length;
   const hasMultiple = total > 1;
 
+  // Preload foto sebelumnya & selanjutnya dengan props yang SAMA persis
+  // dengan gambar utama, supaya URL /_next/image identik dan cache terpakai.
+  const preloadIndexes = hasMultiple
+    ? Array.from(
+        new Set([(activeIndex - 1 + total) % total, (activeIndex + 1) % total]),
+      )
+    : [];
+
   return (
     <motion.div
       role="dialog"
@@ -264,32 +305,53 @@ export function PhotoDetailViewer({
       {...FADE_MOTION}
       {...swipe}
       onClick={onClose}
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-black p-4 sm:p-8"
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/90 p-0 md:p-8"
     >
       <figure
         onClick={(event) => event.stopPropagation()}
-        className="relative m-0 max-w-full sm:max-w-5xl"
+        className="relative m-0 w-full md:w-auto md:max-w-5xl"
       >
         <Image
           src={images[activeIndex]}
           alt={`${altText} - foto ke-${activeIndex + 1}`}
           width={DETAIL_IMAGE_WIDTH}
           height={DETAIL_IMAGE_HEIGHT}
-          quality={85}
+          quality={DETAIL_IMAGE_QUALITY}
           sizes={DETAIL_IMAGE_SIZES}
-          className="block h-auto max-h-[85vh] w-auto max-w-full select-none"
+          className="block h-auto max-h-[100dvh] w-full select-none object-contain md:max-h-[85vh] md:w-auto md:max-w-full"
         />
+
+        {preloadIndexes.length > 0 && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute h-0 w-0 overflow-hidden opacity-0"
+          >
+            {preloadIndexes.map((index) => (
+              <Image
+                key={images[index]}
+                src={images[index]}
+                alt=""
+                width={DETAIL_IMAGE_WIDTH}
+                height={DETAIL_IMAGE_HEIGHT}
+                quality={DETAIL_IMAGE_QUALITY}
+                sizes={DETAIL_IMAGE_SIZES}
+                loading="eager"
+              />
+            ))}
+          </div>
+        )}
 
         <figcaption className="pointer-events-none absolute left-3 top-3 rounded-full bg-slate-900/30 px-2 py-1 text-xs font-bold uppercase tracking-wide text-white">
           {activeIndex + 1} / {total}
         </figcaption>
 
+        {/* Mobile: X di dalam gambar. Desktop (md+): X di pojok luar gambar */}
         <button
           type="button"
           onClick={onClose}
           aria-label="Tutup foto"
           autoFocus
-          className={`${ROUND_BUTTON_CLASS} absolute -right-3 -top-3 z-10 md:-right-4 md:-top-4`}
+          className={`${ROUND_BUTTON_CLASS} absolute right-3 top-3 z-10 md:-right-4 md:-top-4`}
         >
           <CloseIcon className="h-4 w-4" />
         </button>
@@ -319,13 +381,34 @@ export function PhotoDetailViewer({
   );
 }
 
-function CarGallery({ images, altText, condition }: CarGalleryProps) {
+function CarGallery({
+  images,
+  hoverZoomImages,
+  altText,
+  condition,
+}: CarGalleryProps) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [viewer, setViewer] = useState<ViewerMode>("none");
   const [detailReturnTo, setDetailReturnTo] = useState<DetailReturnTo>("none");
 
   const total = images.length;
   const hasMultiple = total > 1;
+
+  // Index gambar yang sudah di-mount di galeri utama. Sekali ter-mount,
+  // gambar tetap ada (hanya disembunyikan) sehingga pindah gambar instan.
+  const [mountedIndexes, setMountedIndexes] = useState<number[]>(() =>
+    getNearbyIndexes(0, total),
+  );
+
+  // Tambahkan gambar di sekitar posisi aktif ke daftar yang sudah di-mount.
+  // Dilakukan saat render (bukan di useEffect) dan hanya jika ada index baru,
+  // jadi tidak ada loop dan tidak ada cascading render.
+  const nearbyIndexes = getNearbyIndexes(activeIndex, total);
+  if (nearbyIndexes.some((index) => !mountedIndexes.includes(index))) {
+    setMountedIndexes(
+      Array.from(new Set([...mountedIndexes, ...nearbyIndexes])),
+    );
+  }
 
   const showNext = useCallback(
     () => setActiveIndex((index) => (index + 1) % total),
@@ -374,28 +457,53 @@ function CarGallery({ images, altText, condition }: CarGalleryProps) {
   const isGridMounted =
     viewer === "grid" || (viewer === "detail" && detailReturnTo === "grid");
 
+  const activeImage = images[activeIndex];
+  // Gambar exterior/interior tetap bisa di-zoom lewat klik + cursor magnifier.
+  // Gambar lain hanya bisa di-zoom lewat tombol magnifier.
+  const canClickToZoom = hoverZoomImages.includes(activeImage);
+
+  // Semua gambar yang sudah di-mount ditumpuk; hanya yang aktif terlihat.
+  const mainImages = images.map((src, index) => {
+    const isActive = index === activeIndex;
+    if (!isActive && !mountedIndexes.includes(index)) return null;
+
+    return (
+      <Image
+        key={src}
+        src={src}
+        alt={isActive ? `${altText} - foto ke-${index + 1}` : ""}
+        aria-hidden={!isActive}
+        fill
+        priority={index === 0}
+        loading={index === 0 ? undefined : "eager"}
+        sizes={MAIN_IMAGE_SIZES}
+        className={`object-cover ${isActive ? "opacity-100" : "opacity-0"}`}
+      />
+    );
+  });
+
   return (
     <section aria-label={`Galeri foto ${altText}`}>
       <figure {...swipe} className="relative m-0 aspect-[4/3] sm:aspect-[16/9]">
         <div className="absolute inset-0 overflow-hidden bg-surface">
-          <button
-            type="button"
-            onClick={() => openDetail(activeIndex, "none")}
-            aria-label="Perbesar foto"
-            className="absolute inset-0 cursor-zoom-in"
-          >
-            <Image
-              src={images[activeIndex]}
-              alt={`${altText} - foto ke-${activeIndex + 1}`}
-              fill
-              priority={activeIndex === 0}
-              sizes={MAIN_IMAGE_SIZES}
-              className="object-cover"
-            />
-          </button>
+          {canClickToZoom ? (
+            <button
+              type="button"
+              onClick={() => openDetail(activeIndex, "none")}
+              aria-label="Perbesar foto"
+              className="absolute inset-0 cursor-zoom-in"
+            >
+              {mainImages}
+            </button>
+          ) : (
+            <div className="absolute inset-0 cursor-default">{mainImages}</div>
+          )}
         </div>
 
-        {condition && <CarBadge condition={condition} overhang />}
+        {/* Badge di dalam foto, pojok kiri atas, ukuran besar */}
+        {condition && (
+          <CarBadge condition={condition} className={DETAIL_BADGE_CLASS} />
+        )}
 
         <div className="absolute right-0 top-0 flex">
           <button
@@ -436,8 +544,6 @@ function CarGallery({ images, altText, condition }: CarGalleryProps) {
             </button>
           </>
         )}
-
-        
       </figure>
 
       {hasMultiple && (
@@ -500,6 +606,7 @@ function CarGallery({ images, altText, condition }: CarGalleryProps) {
           <PhotoGridViewer
             key="grid"
             images={images}
+            hoverZoomImages={hoverZoomImages}
             altText={altText}
             onSelect={(index) => openDetail(index, "grid")}
             onClose={closeAll}
@@ -529,7 +636,7 @@ export default function CarDetailContent({
   const carTitle =
     car.title || `${car.brand} ${car.model} ${car.variant || ""}`.trim();
 
-  const images = getGalleryImages(car);
+  const { images, hoverZoomImages } = getGalleryData(car);
 
   return (
     <section
@@ -539,6 +646,7 @@ export default function CarDetailContent({
       <div className="lg:col-span-8">
         <CarGallery
           images={images}
+          hoverZoomImages={hoverZoomImages}
           altText={carTitle}
           condition={car.condition}
         />

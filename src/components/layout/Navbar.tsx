@@ -1,6 +1,12 @@
 "use client";
 
-import { useState, useEffect, useCallback, useMemo } from "react";
+import {
+  useState,
+  useEffect,
+  useCallback,
+  useMemo,
+  useSyncExternalStore,
+} from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -27,6 +33,11 @@ interface NavItem {
   condition?: ConditionFilterValue;
 }
 
+interface CachedRole {
+  userId: string;
+  role: UserRole;
+}
+
 const SEARCH_PLACEHOLDER_TEXT = "Klik disini untuk mencari mobil";
 
 /** Status yang dihitung sebagai "tersedia" (sama dengan halaman inventaris). */
@@ -35,12 +46,82 @@ const COUNTED_STATUSES: CarStatus[] = ["available", "booked"];
 /** Jumlah merek terbanyak yang ditampilkan di placeholder. */
 const MAX_BRAND_HINTS = 5;
 
+const ROLE_CACHE_KEY = "navbar:role";
+
 const NAV_ITEMS: NavItem[] = [
   { href: INVENTORY_PATH, label: "Inventaris", condition: "" },
   { href: getConditionHref("Used"), label: "Mobil Bekas", condition: "Used" },
   { href: getConditionHref("New"), label: "Mobil Baru", condition: "New" },
   { href: "/contactus", label: "Kontak Kami" },
 ];
+
+/* -------------------------------------------------------------------------- */
+/*  Cache role (memori + localStorage)                                        */
+/*  Supaya tombol Dashboard langsung tampil tanpa menunggu query ke Supabase. */
+/*  Cache hanya memengaruhi tampilan tombol; akses halaman tetap dijaga       */
+/*  oleh server/middleware.                                                   */
+/* -------------------------------------------------------------------------- */
+
+let roleCache: CachedRole | null | undefined; // undefined = belum dibaca
+let latestUserId: string | null = null;
+const roleListeners = new Set<() => void>();
+
+function readRoleCache(): CachedRole | null {
+  if (roleCache !== undefined) return roleCache;
+
+  try {
+    const raw = window.localStorage.getItem(ROLE_CACHE_KEY);
+    roleCache = raw ? (JSON.parse(raw) as CachedRole) : null;
+  } catch {
+    roleCache = null;
+  }
+
+  return roleCache;
+}
+
+function writeRoleCache(value: CachedRole | null) {
+  const current = readRoleCache();
+  if (current?.userId === value?.userId && current?.role === value?.role) {
+    return;
+  }
+
+  roleCache = value;
+
+  try {
+    if (value) {
+      window.localStorage.setItem(ROLE_CACHE_KEY, JSON.stringify(value));
+    } else {
+      window.localStorage.removeItem(ROLE_CACHE_KEY);
+    }
+  } catch {
+    // localStorage tidak tersedia (mode privat, dll). Cache memori tetap jalan.
+  }
+
+  roleListeners.forEach((listener) => listener());
+}
+
+function subscribeRole(listener: () => void) {
+  roleListeners.add(listener);
+
+  // Sinkron antar tab: login/logout di tab lain langsung terbaca.
+  const handleStorage = (event: StorageEvent) => {
+    if (event.key !== ROLE_CACHE_KEY) return;
+    roleCache = undefined;
+    listener();
+  };
+
+  window.addEventListener("storage", handleStorage);
+
+  return () => {
+    roleListeners.delete(listener);
+    window.removeEventListener("storage", handleStorage);
+  };
+}
+
+const getRoleSnapshot = (): UserRole | null => readRoleCache()?.role ?? null;
+const getServerRoleSnapshot = (): UserRole | null => null;
+
+/* -------------------------------------------------------------------------- */
 
 /** Hitung unit per merek, urut dari terbanyak, jadikan kalimat placeholder. */
 function buildBrandHints(rows: { brand: string | null }[]): string[] {
@@ -128,8 +209,14 @@ export default function Navbar() {
   const isOnInventory = pathname.startsWith(INVENTORY_PATH);
 
   const [isDesktopSearchOpen, setIsDesktopSearchOpen] = useState(false);
-  const [role, setRole] = useState<UserRole | null>(null);
   const [brandHints, setBrandHints] = useState<string[]>([]);
+
+  // Role dibaca dari cache, jadi langsung ada saat Navbar dimuat ulang.
+  const role = useSyncExternalStore(
+    subscribeRole,
+    getRoleSnapshot,
+    getServerRoleSnapshot,
+  );
 
   const [searchQuery, setSearchQuery] = useState(currentSearchInUrl);
   const [prevSearchInUrl, setPrevSearchInUrl] = useState(currentSearchInUrl);
@@ -177,39 +264,51 @@ export default function Navbar() {
     router.push(query ? `${basePath}?${query}` : basePath);
   }, [pathname, router, searchParams]);
 
-  // Sinkronkan status login + role (admin / penjual) dari tabel profiles.
+  // Verifikasi status login + role di belakang layar. Tampilan sudah
+  // memakai cache, jadi proses ini tidak membuat tombol berkedip.
   useEffect(() => {
     const supabase = createClient();
-    let cancelled = false;
 
     const syncRole = async (userId: string | undefined) => {
+      latestUserId = userId ?? null;
+
       if (!userId) {
-        if (!cancelled) setRole(null);
+        writeRoleCache(null);
         return;
       }
 
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("profiles")
         .select("role")
         .eq("id", userId)
         .maybeSingle();
 
-      if (!cancelled) setRole(data?.role ?? "seller");
+      // Gagal (mis. jaringan putus): pertahankan cache, jangan menebak role.
+      if (error) return;
+
+      // Abaikan hasil lama jika user sudah berganti / logout saat menunggu.
+      if (latestUserId !== userId) return;
+
+      writeRoleCache({ userId, role: data?.role ?? "seller" });
     };
 
+    // getSession membaca sesi lokal, jadi cepat dan tanpa jaringan.
     supabase.auth.getSession().then(({ data: { session } }) => {
       void syncRole(session?.user.id);
     });
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      // INITIAL_SESSION sudah ditangani getSession, TOKEN_REFRESHED tidak
+      // mengubah role. Keduanya dilewati supaya tidak ada query ganda.
+      if (event === "INITIAL_SESSION" || event === "TOKEN_REFRESHED") return;
+
       // Jangan memanggil Supabase langsung di dalam callback ini (bisa deadlock).
       setTimeout(() => void syncRole(session?.user.id), 0);
     });
 
     return () => {
-      cancelled = true;
       subscription.unsubscribe();
     };
   }, []);
