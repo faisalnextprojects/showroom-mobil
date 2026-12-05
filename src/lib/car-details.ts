@@ -8,7 +8,10 @@ export interface SelectOption<T extends string | number = string> {
   label: string;
 }
 
+export const DEALER_OWNER_COUNT = 0;
+
 export const OWNER_OPTIONS: SelectOption<number>[] = [
+  { value: DEALER_OWNER_COUNT, label: "Dealer" },
   { value: 1, label: "Tangan Pertama" },
   { value: 2, label: "Tangan Kedua" },
   { value: 3, label: "Tangan Ketiga" },
@@ -217,7 +220,7 @@ export function formatPlate(code?: string | null) {
 }
 
 export function formatOwner(count?: number | null) {
-  if (!count) return null;
+  if (count === null || count === undefined) return null;
   return OWNER_OPTIONS.find((option) => option.value === count)?.label ?? null;
 }
 
@@ -238,10 +241,10 @@ export function hasFeature(features: string[], value: string) {
   return features.some((feature) => feature.toLowerCase() === key);
 }
 
-export function toOptionalInt(value: FormDataEntryValue | null) {
+export function toOptionalInt(value: FormDataEntryValue | null, min = 1) {
   if (value === null || value === "") return null;
   const parsed = Math.round(Number(value));
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+  return Number.isFinite(parsed) && parsed >= min ? parsed : null;
 }
 
 export function toOptionalText(value: FormDataEntryValue | null) {

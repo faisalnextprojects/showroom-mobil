@@ -11,12 +11,15 @@ import {
   ConditionType,
   TRANSMISSION_OPTIONS,
   FUEL_OPTIONS,
+  FUEL_LABELS,
   CONDITION_LABELS,
 } from "@/types/cars";
 import { createCar, updateCar } from "@/lib/actions/car";
 import { createClient } from "@/lib/supabase/client";
+import { BRANDS } from "@/lib/constants/brands";
 import {
   CITY_SUGGESTIONS,
+  DEALER_OWNER_COUNT,
   FEATURE_SUGGESTIONS,
   MAX_FEATURES,
   MAX_FEATURE_LENGTH,
@@ -31,37 +34,11 @@ import {
 import FontAwesomeIcon from "@/components/common/FontAwesomeIcon";
 import { faCloudArrowUp } from "@fortawesome/free-solid-svg-icons";
 
-const BRANDS = [
-  "BMW",
-  "Mercedes-Benz",
-  "Porsche",
-  "Ferrari",
-  "Lamborghini",
-  "Land Rover",
-  "Mini",
-  "Audi",
-  "Maserati",
-  "Aston Martin",
-  "Bentley",
-  "Rolls-Royce",
-  "McLaren",
-  "Jaguar",
-  "Subaru",
-  "Lexus",
-  "Honda",
-  "Toyota",
-  "Hyundai",
-  "Kia",
-  "Mazda",
-  "Nissan",
-  "Mitsubishi",
-  "Suzuki",
-] as const;
-
 const CONDITION_VALUES: ConditionType[] = ["New", "Used", "Exclusive"];
 
 const STATUS_OPTIONS: { value: CarStatus; label: string }[] = [
   { value: "available", label: "Tersedia (Available)" },
+  { value: "reserved", label: "Dipesan (Reserved)" },
   { value: "sold", label: "Terjual (Sold)" },
 ];
 
@@ -570,7 +547,10 @@ export default function CarForm({ initialData }: CarFormProps) {
         "New") as ConditionType,
       transmission: formData.get("transmission") as TransmissionType,
       fuel_type: formData.get("fuel_type") as FuelType,
-      owner_count: toOptionalInt(formData.get("owner_count")),
+      owner_count: toOptionalInt(
+        formData.get("owner_count"),
+        DEALER_OWNER_COUNT,
+      ),
       plate_code: toOptionalText(formData.get("plate_code")),
       city: toOptionalText(formData.get("city")),
       seats: toOptionalInt(formData.get("seats")),
@@ -643,7 +623,7 @@ export default function CarForm({ initialData }: CarFormProps) {
 
         <FormSection
           title="Identitas Unit"
-          description="Merek, model, varian, dan judul yang tampil di katalog."
+          description="Merek, model, tipe, dan judul yang tampil di katalog."
         >
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <Field label="Merek / Brand *">
@@ -673,7 +653,7 @@ export default function CarForm({ initialData }: CarFormProps) {
               />
             </Field>
 
-            <Field label="Varian">
+            <Field label="Tipe">
               <input
                 name="variant"
                 value={variant}
@@ -770,7 +750,7 @@ export default function CarForm({ initialData }: CarFormProps) {
               >
                 {FUEL_OPTIONS.map((option) => (
                   <option key={option} value={option}>
-                    {option}
+                    {FUEL_LABELS[option]}
                   </option>
                 ))}
               </select>
@@ -948,7 +928,7 @@ export default function CarForm({ initialData }: CarFormProps) {
                       aria-label="Persentase diskon"
                       value={discountPercentValue || ""}
                       onChange={handlePercentChange}
-                      placeholder="10"
+                      placeholder="0"
                       className={`${INPUT_CLASS} pr-8`}
                     />
                     <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-muted">
@@ -968,7 +948,7 @@ export default function CarForm({ initialData }: CarFormProps) {
                   aria-label="Nominal diskon"
                   value={discountPriceValue || ""}
                   onChange={handleFixedDiscountChange}
-                  placeholder="Nominal potongan dalam rupiah"
+                  placeholder="0"
                   className={INPUT_CLASS}
                 />
               )}

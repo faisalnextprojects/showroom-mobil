@@ -5,28 +5,7 @@ import type { ComponentProps } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CarCardSkeleton } from "@/components/sections/CarCard";
 import { INVENTORY_GRID_CLASS, INVENTORY_PATH } from "@/lib/inventory";
-
-const BRAND_OPTIONS = [
-  "Toyota",
-  "BMW",
-  "Mercedes-Benz",
-  "Porsche",
-  "Lexus",
-  "Honda",
-  "Ferrari",
-  "Lamborghini",
-  "Land Rover",
-  "Hyundai",
-  "Audi",
-  "Maserati",
-  "Aston Martin",
-  "Bentley",
-  "Rolls-Royce",
-  "McLaren",
-  "Jaguar",
-  "Subaru",
-  "Suzuki",
-];
+import { BRANDS } from "@/lib/constants/brands";
 
 const CONDITION_OPTIONS = [
   { label: "Baru", value: "New" },
@@ -71,10 +50,8 @@ const SORT_OPTIONS = [
 
 const SKELETON_COUNT = 8;
 
-/** Sidebar filter desktop: menempel di bawah navbar saat scroll. */
 const SIDEBAR_STICKY_CLASS = "lg:sticky lg:top-28 lg:self-start";
 
-/** Bar Filter + Urutkan di mobile: menempel tepat di bawah navbar (80px). */
 const MOBILE_BAR_STICKY_CLASS =
   "sticky top-20 z-40 -mx-4 bg-surface px-4 py-2 sm:-mx-8 sm:px-8 lg:static lg:z-auto lg:mx-0 lg:bg-transparent lg:p-0";
 
@@ -101,6 +78,8 @@ interface SelectOption {
   value: string;
 }
 
+type SelectOptions = readonly (string | SelectOption)[];
+
 type SelectVariant = "default" | "solid" | "outline";
 
 type SkeletonVariant = ComponentProps<typeof CarCardSkeleton>["variant"];
@@ -109,7 +88,7 @@ interface FilterField {
   key: FilterKey;
   id: string;
   label: string;
-  options: (string | SelectOption)[];
+  options: SelectOptions;
   placeholder: string;
 }
 
@@ -134,7 +113,7 @@ const FILTER_FIELDS: FilterField[] = [
     key: "brand",
     id: "filter-brand",
     label: "Merek",
-    options: BRAND_OPTIONS,
+    options: BRANDS,
     placeholder: "Pilih Merek",
   },
   {
@@ -180,7 +159,7 @@ interface CustomSelectProps {
   id: string;
   label: string;
   value: string;
-  options: (string | SelectOption)[];
+  options: SelectOptions;
   placeholder: string;
   onChange: (value: string) => void;
   className?: string;
@@ -188,7 +167,7 @@ interface CustomSelectProps {
   variant?: SelectVariant;
 }
 
-function normalizeOptions(options: (string | SelectOption)[]): SelectOption[] {
+function normalizeOptions(options: SelectOptions): SelectOption[] {
   return options.map((option) =>
     typeof option === "string" ? { label: option, value: option } : option,
   );
@@ -500,7 +479,6 @@ export default function InventoryFilter({
     return (
       <div className="mx-auto w-full max-w-[1800px] px-4 pt-4 sm:px-8 xl:px-12">
         <div className="grid gap-y-4 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-x-6 xl:grid-cols-[18rem_minmax(0,1fr)]">
-          {/* Bar Filter + Urutkan: sticky di mobile */}
           <div
             className={`flex items-center gap-3 sm:justify-end lg:col-span-2 lg:row-start-1 ${MOBILE_BAR_STICKY_CLASS}`}
           >
@@ -526,7 +504,6 @@ export default function InventoryFilter({
             />
           </div>
 
-          {/* Sidebar filter: sticky di desktop */}
           <aside
             aria-label="Filter Kendaraan"
             className={`${isFilterOpen ? "block" : "hidden"} z-30 lg:col-start-1 lg:row-start-2 lg:block ${SIDEBAR_STICKY_CLASS}`}

@@ -242,7 +242,7 @@ export default async function CarDetailPage({ params }: CarDetailPageProps) {
   const fullSpecs: SpecItem[] = [
     { label: "Merek", value: car.brand },
     { label: "Model", value: car.model },
-    { label: "Varian", value: car.variant },
+    { label: "Tipe", value: car.variant },
     { label: "Kondisi", value: conditionLabel },
     { label: "Tahun", value: car.year },
     { label: "Jarak Tempuh", value: mileageLabel },

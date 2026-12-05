@@ -1,10 +1,8 @@
-/**
- * Informasi showroom yang dipakai asisten chat.
- * Kolom yang kosong ("") tidak akan ditampilkan.
- */
+import { BRANDS, type Brand } from "@/lib/constants/brands";
+
 export interface ShowroomInfo {
   name: string;
-  whatsappNumber: string; // format internasional tanpa "+"
+  whatsappNumber: string;
   phoneDisplay: string;
   address: string;
   mapsUrl: string;
@@ -16,9 +14,9 @@ export const SHOWROOM: ShowroomInfo = {
   name: "Mobi",
   whatsappNumber: "6283120996468",
   phoneDisplay: "+62 831-2099-6468",
-  address: "", // contoh: "Jl. Contoh No. 1, Jakarta"
-  mapsUrl: "", // contoh: "https://maps.app.goo.gl/xxxx"
-  openingHours: "", // contoh: "Senin - Sabtu, 09.00 - 17.00 WIB"
+  address: "",
+  mapsUrl: "",
+  openingHours: "",
   email: "",
 };
 
@@ -27,7 +25,6 @@ export function buildWhatsAppUrl(message?: string) {
   return message ? `${base}?text=${encodeURIComponent(message)}` : base;
 }
 
-/** Tombol saran yang tampil di awal percakapan. */
 export const QUICK_REPLIES = [
   "Cari mobil Toyota",
   "Mobil bekas matic",
@@ -37,77 +34,18 @@ export const QUICK_REPLIES = [
   "Jual mobil saya",
 ];
 
-export const STATIC_BRANDS = [
-  "BMW",
-  "Mercedes-Benz",
-  "Porsche",
-  "Ferrari",
-  "Lamborghini",
-  "Land Rover",
-  "Mini",
-  "Audi",
-  "Maserati",
-  "Aston Martin",
-  "Bentley",
-  "Rolls-Royce",
-  "McLaren",
-  "Jaguar",
-  "Subaru",
-  "Lexus",
-  "Honda",
-  "Toyota",
-  "Hyundai",
-  "Kia",
-  "Mazda",
-  "Nissan",
-  "Mitsubishi",
-  "Suzuki",
-  "Daihatsu",
-  "Isuzu",
-  "Wuling",
-  "Ford",
-  "Volkswagen",
-  "Volvo",
-  "Tesla",
-  "Chevrolet",
-  "BYD",
-  "Chery",
-  "DFSK",
-  "Peugeot",
-  "Renault",
-  "Datsun",
-  "Jeep",
-  "Fiat",
-  "Lotus",
-  "Genesis",
-  "Opel",
-  "Citroen",
-];
+export const STATIC_BRANDS: readonly string[] = BRANDS;
 
-/** Nama panggilan merek (huruf kecil, tanpa tanda baca). */
-export const BRAND_ALIASES: Record<string, string> = {
+export const BRAND_ALIASES: Record<string, Brand> = {
   mercy: "Mercedes-Benz",
   mercedes: "Mercedes-Benz",
   mercedesbenz: "Mercedes-Benz",
   benz: "Mercedes-Benz",
   bimmer: "BMW",
-  "range rover": "Land Rover",
-  rangerover: "Land Rover",
-  landrover: "Land Rover",
-  "roll royce": "Rolls-Royce",
-  rollsroyce: "Rolls-Royce",
-  vw: "Volkswagen",
-  volks: "Volkswagen",
   mitsu: "Mitsubishi",
-  chevy: "Chevrolet",
-  lambo: "Lamborghini",
-  astonmartin: "Aston Martin",
+  beijing: "BAIC",
 };
 
-/**
- * Penulisan model yang sering terpisah/berbeda, diseragamkan ke satu kata
- * (kunci: huruf kecil, tanpa tanda baca; "CR-V" menjadi "cr v").
- */
 export const MODEL_ALIASES: Record<string, string> = {
   "cr v": "crv",
   "hr v": "hrv",
@@ -128,7 +66,11 @@ export const MODEL_ALIASES: Record<string, string> = {
   "land cruiser": "landcruiser",
   "ioniq 5": "ioniq5",
   "ioniq 6": "ioniq6",
+  "atto 1": "atto1",
   "atto 3": "atto3",
+  "sea lion": "sealion",
+  "bj 40": "bj40",
+  "x 55": "x55",
   "kijang innova": "innova",
   "innova reborn": "innova",
   "grand avanza": "avanza",
@@ -140,10 +82,8 @@ export const MODEL_ALIASES: Record<string, string> = {
   "c hr": "chr",
 };
 
-/** Model populer, dipakai untuk mengenali kata kunci walau stoknya sedang kosong. */
-export const STATIC_MODELS: string[] = Array.from(
-  new Set([
-    // Toyota
+const MODELS_BY_BRAND: Record<Brand, readonly string[]> = {
+  Toyota: [
     "avanza",
     "veloz",
     "innova",
@@ -173,7 +113,8 @@ export const STATIC_MODELS: string[] = Array.from(
     "landcruiser",
     "rav4",
     "chr",
-    // Daihatsu
+  ],
+  Daihatsu: [
     "xenia",
     "ayla",
     "sigra",
@@ -182,7 +123,8 @@ export const STATIC_MODELS: string[] = Array.from(
     "sirion",
     "luxio",
     "granmax",
-    // Honda
+  ],
+  Honda: [
     "brio",
     "jazz",
     "civic",
@@ -194,7 +136,18 @@ export const STATIC_MODELS: string[] = Array.from(
     "mobilio",
     "freed",
     "odyssey",
-    // Suzuki
+  ],
+  Mitsubishi: [
+    "pajero",
+    "xpander",
+    "triton",
+    "outlander",
+    "mirage",
+    "xforce",
+    "destinator",
+    "colt",
+  ],
+  Suzuki: [
     "ertiga",
     "apv",
     "jimny",
@@ -205,32 +158,9 @@ export const STATIC_MODELS: string[] = Array.from(
     "xl7",
     "fronx",
     "karimun",
-    // Mitsubishi
-    "pajero",
-    "xpander",
-    "triton",
-    "outlander",
-    "mirage",
-    "xforce",
-    "destinator",
-    "colt",
-    // Nissan
-    "livina",
-    "march",
-    "juke",
-    "serena",
-    "kicks",
-    "xtrail",
-    "terra",
-    "navara",
-    "almera",
-    // Wuling
-    "almaz",
-    "cortez",
-    "confero",
-    "airev",
-    "alvez",
-    // Hyundai
+  ],
+  Wuling: ["almaz", "cortez", "confero", "airev", "alvez", "binguo"],
+  Hyundai: [
     "creta",
     "stargazer",
     "palisade",
@@ -241,7 +171,21 @@ export const STATIC_MODELS: string[] = Array.from(
     "tucson",
     "kona",
     "staria",
-    // Kia
+  ],
+  Isuzu: ["dmax", "panther", "mux"],
+  Nissan: [
+    "livina",
+    "march",
+    "juke",
+    "serena",
+    "kicks",
+    "xtrail",
+    "terra",
+    "navara",
+    "almera",
+  ],
+  Mazda: ["cx5", "cx3", "cx30", "cx8", "mazda2", "mazda3", "mazda6"],
+  Kia: [
     "seltos",
     "sonet",
     "carens",
@@ -249,44 +193,13 @@ export const STATIC_MODELS: string[] = Array.from(
     "sportage",
     "sorento",
     "carnival",
-    // Mazda
-    "cx5",
-    "cx3",
-    "cx30",
-    "cx8",
-    "mazda2",
-    "mazda3",
-    "mazda6",
-    // Subaru
-    "wrx",
-    "forester",
-    "brz",
-    "outback",
-    "crosstrek",
-    // Isuzu
-    "dmax",
-    "panther",
-    "mux",
-    // Ford
-    "mustang",
-    "ranger",
-    "everest",
-    "ecosport",
-    // Mini, Land Rover
-    "cooper",
-    "defender",
-    "discovery",
-    "evoque",
-    "velar",
-    // BMW & Mercedes-Benz
-    "x1",
-    "x3",
-    "x5",
-    "x7",
-    "320i",
-    "330i",
-    "520i",
-    "530i",
+  ],
+  BYD: ["atto1", "atto3", "dolphin", "seal", "sealion", "m6"],
+  Chery: ["tiggo", "omoda"],
+  BAIC: ["bj40", "x55"],
+  Lexus: [],
+  BMW: ["x1", "x3", "x5", "x7", "320i", "330i", "520i", "530i"],
+  "Mercedes-Benz": [
     "c200",
     "c250",
     "c300",
@@ -298,31 +211,19 @@ export const STATIC_MODELS: string[] = Array.from(
     "gle",
     "glb",
     "cla",
-    // Porsche
-    "cayenne",
-    "macan",
-    "panamera",
-    "cayman",
-    "boxster",
-    "taycan",
-    // BYD & Chery
-    "atto3",
-    "tiggo",
-    "omoda",
-  ]),
-);
+  ],
+};
 
-/* ------------------------------ Kategori mobil ------------------------------ */
+export const STATIC_MODELS: string[] = Array.from(
+  new Set(Object.values(MODELS_BY_BRAND).flat()),
+);
 
 export interface CarCategory {
   key: string;
   label: string;
-  /** Kata/frasa pemicu (huruf kecil, tanpa tanda baca). */
   aliases: string[];
-  /** Model yang termasuk kategori ini (dicocokkan ke judul/model unit). */
   models: string[];
-  /** Merek yang otomatis termasuk kategori ini (opsional). */
-  brands?: string[];
+  brands?: Brand[];
 }
 
 export const CAR_CATEGORIES: CarCategory[] = [
@@ -369,6 +270,7 @@ export const CAR_CATEGORIES: CarCategory[] = [
       "odyssey",
       "staria",
       "carnival",
+      "m6",
     ],
   },
   {
@@ -407,14 +309,8 @@ export const CAR_CATEGORIES: CarCategory[] = [
       "cx3",
       "cx30",
       "cx8",
-      "forester",
-      "crosstrek",
       "almaz",
       "alvez",
-      "defender",
-      "discovery",
-      "evoque",
-      "velar",
       "x1",
       "x3",
       "x5",
@@ -423,18 +319,17 @@ export const CAR_CATEGORIES: CarCategory[] = [
       "gla",
       "gle",
       "glb",
-      "cayenne",
-      "macan",
       "fronx",
       "mux",
-      "everest",
-      "ecosport",
       "landcruiser",
       "rav4",
       "chr",
       "tiggo",
       "omoda",
       "atto3",
+      "sealion",
+      "bj40",
+      "x55",
     ],
   },
   {
@@ -459,8 +354,7 @@ export const CAR_CATEGORIES: CarCategory[] = [
       "520i",
       "530i",
       "mazda6",
-      "panamera",
-      "taycan",
+      "seal",
     ],
   },
   {
@@ -492,7 +386,10 @@ export const CAR_CATEGORIES: CarCategory[] = [
       "starlet",
       "mazda2",
       "mazda3",
-      "cooper",
+      "airev",
+      "binguo",
+      "dolphin",
+      "atto1",
     ],
   },
   {
@@ -507,30 +404,14 @@ export const CAR_CATEGORIES: CarCategory[] = [
       "pickup",
       "niaga",
     ],
-    models: ["hilux", "triton", "dmax", "ranger", "navara", "carry", "colt"],
+    models: ["hilux", "triton", "dmax", "navara", "carry", "colt"],
   },
   {
     key: "luxury",
     label: "Mewah",
     aliases: ["mobil mewah", "mewah", "luxury", "sultan"],
     models: ["alphard", "vellfire"],
-    brands: [
-      "BMW",
-      "Mercedes-Benz",
-      "Porsche",
-      "Ferrari",
-      "Lamborghini",
-      "Land Rover",
-      "Audi",
-      "Maserati",
-      "Aston Martin",
-      "Bentley",
-      "Rolls-Royce",
-      "McLaren",
-      "Jaguar",
-      "Lexus",
-      "Suzuki",
-    ],
+    brands: ["BMW", "Mercedes-Benz", "Lexus"],
   },
 ];
 
