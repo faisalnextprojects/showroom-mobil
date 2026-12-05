@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import Image from "next/image";
-import FontAwesomeIcon from "@/components/common/FontAwesomeIcon";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faCalendarCheck,
   faCar,
@@ -23,6 +23,9 @@ type ModalType = BookingType | null;
 
 const ACTION_BUTTON_CLASS =
   "flex cursor-pointer items-center justify-center gap-2.5 bg-accent px-5 py-3.5 text-sm font-bold uppercase tracking-wide text-secondary transition-colors duration-200 hover:bg-accent-dark active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-accent/40 focus-visible:ring-offset-2 disabled:opacity-50";
+
+/** Ukuran icon tombol aksi. Ubah di sini (1.5rem = 24px, sebelumnya 16px). */
+const ACTION_ICON_STYLE = { width: "1.5rem", height: "1.5rem" };
 
 const fieldClass = (hasError: boolean) =>
   `w-full border-b bg-transparent py-2 text-sm text-neutral-900 placeholder:text-neutral-300 transition-colors focus:outline-none ${
@@ -120,7 +123,7 @@ export default function DesktopCarActions({ car }: DesktopCarActionsProps) {
           <FontAwesomeIcon
             icon={faCalendarCheck}
             aria-hidden="true"
-            className="h-4 w-4"
+            style={ACTION_ICON_STYLE}
           />
           <span>Booking Sekarang</span>
         </button>
@@ -133,7 +136,7 @@ export default function DesktopCarActions({ car }: DesktopCarActionsProps) {
           <FontAwesomeIcon
             icon={faCar}
             aria-hidden="true"
-            className="h-4 w-4"
+            style={ACTION_ICON_STYLE}
           />
           <span>Test Drive</span>
         </button>
@@ -211,7 +214,8 @@ export default function DesktopCarActions({ car }: DesktopCarActionsProps) {
                 <FontAwesomeIcon
                   icon={faCircleCheck}
                   aria-hidden="true"
-                  className="h-14 w-14 text-emerald-500"
+                  className="text-emerald-500"
+                  style={{ width: "3.5rem", height: "3.5rem" }}
                 />
                 <h3 className="text-xl font-bold text-neutral-900">
                   Permintaan berhasil dikirim

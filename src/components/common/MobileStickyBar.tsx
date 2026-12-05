@@ -1,6 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useState,
+  type ReactNode,
+  type SVGProps,
+} from "react";
 import Link from "next/link";
 import {
   motion,
@@ -9,13 +15,7 @@ import {
   type PanInfo,
 } from "framer-motion";
 import FontAwesomeIcon from "@/components/common/FontAwesomeIcon";
-import {
-  faHouse,
-  faCalendarCheck,
-  faCar,
-  faHeadset,
-  faCircleCheck,
-} from "@fortawesome/free-solid-svg-icons";
+import { faCircleCheck } from "@fortawesome/free-solid-svg-icons";
 import type { Car } from "@/types/cars";
 import type { BookingType } from "@/types/bookings";
 import { useBookingForm, WHATSAPP_PHONE_NUMBER } from "@/hooks/useBookingForm";
@@ -28,6 +28,83 @@ interface MobileStickyBarProps {
 }
 
 type ModalType = BookingType | null;
+
+type IconProps = SVGProps<SVGSVGElement> & { active?: boolean };
+
+/* ---------------------------------------------------------------------------
+ * Ikon SVG (hitam). Home: aktif = fill, tidak aktif = outline.
+ * Booking, Test Drive, Support: selalu fill.
+ * ------------------------------------------------------------------------- */
+
+function HomeIcon({ active, ...props }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" {...props}>
+      <g transform="translate(1.2 0.75) scale(0.9)">
+        {active ? (
+          <path
+            fillRule="evenodd"
+            clipRule="evenodd"
+            fill="#000"
+            d="M14.469 2.16334C13.0553 0.926673 10.9447 0.926672 9.53099 2.16334L2.87259 7.98786C1.84148 8.88984 1.25 10.1931 1.25 11.563L1.25 20C1.25 22.0711 2.92893 23.75 5 23.75L19 23.75C21.0711 23.75 22.75 22.0711 22.75 20L22.75 11.563C22.75 10.1931 22.1585 8.88984 21.1274 7.98786L14.469 2.16334ZM11.25 19C11.25 19.4142 11.5858 19.75 12 19.75C12.4142 19.75 12.75 19.4142 12.75 19L12.75 16C12.75 15.5858 12.4142 15.25 12 15.25C11.5858 15.25 11.25 15.5858 11.25 16L11.25 19Z"
+          />
+        ) : (
+          <path
+            fill="none"
+            stroke="#000"
+            strokeWidth="1.67"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            d="M14.469 2.16334C13.0553 0.926673 10.9447 0.926672 9.53099 2.16334L2.87259 7.98786C1.84148 8.88984 1.25 10.1931 1.25 11.563L1.25 20C1.25 22.0711 2.92893 23.75 5 23.75L19 23.75C21.0711 23.75 22.75 22.0711 22.75 20L22.75 11.563C22.75 10.1931 22.1585 8.88984 21.1274 7.98786L14.469 2.16334ZM12 19V16"
+          />
+        )}
+      </g>
+    </svg>
+  );
+}
+
+function BookingIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" {...props}>
+      <path
+        d="M8 2.5V6M16 2.5V6"
+        stroke="#000"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
+      <rect x="3" y="4" width="18" height="18" rx="3.75" fill="#000" />
+      <path
+        d="M8.75 14.25l2.4 2.4 4.25-4.4"
+        stroke="#fff"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function TestDriveIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" {...props}>
+      <path
+        fillRule="evenodd"
+        fill="#000"
+        d="M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 16c-.83 0-1.5-.67-1.5-1.5S5.67 13 6.5 13s1.5.67 1.5 1.5S7.33 16 6.5 16zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z"
+      />
+    </svg>
+  );
+}
+
+function SupportIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" {...props}>
+      <path
+        fill="#000"
+        d="M12,2a8,8,0,0,0-8,8v1.9A2.92,2.92,0,0,0,3,14a2.88,2.88,0,0,0,1.94,2.61C6.24,19.72,8.85,22,12,22h3V20H12c-2.26,0-4.31-1.7-5.34-4.39l-.21-.55L5.86,15A1,1,0,0,1,5,14a1,1,0,0,1,.5-.86l.5-.29V11a1,1,0,0,1,1-1H17a1,1,0,0,1,1,1v5H13.91a1.5,1.5,0,1,0-1.52,2H20a2,2,0,0,0,2-2V14a2,2,0,0,0-2-2V10A8,8,0,0,0,12,2Z"
+      />
+    </svg>
+  );
+}
 
 const inputClass = (hasError: boolean) =>
   `w-full rounded-lg border px-3 py-2.5 text-sm text-black bg-neutral-50 focus:outline-none focus:ring-1 ${
@@ -111,8 +188,12 @@ export default function MobileStickyBar({
   };
 
   const navItem =
-    "flex flex-col items-center justify-center h-full gap-1 text-black active:bg-neutral-100 transition-colors";
-  const navLabel = "text-[11px] font-semibold tracking-tight text-black";
+    "flex h-full items-center justify-center text-black transition-opacity active:opacity-50";
+  const navIcon = "h-7 w-7";
+
+  const isHomeActive = activeModal === null;
+  const isBookingActive = activeModal === "booking";
+  const isTestDriveActive = activeModal === "testdrive";
 
   return (
     <>
@@ -125,41 +206,40 @@ export default function MobileStickyBar({
           <Link
             href="/cars"
             aria-label="Kembali ke Beranda"
-            className={`${navItem} border-r border-neutral-200`}
+            aria-current={isHomeActive ? "page" : undefined}
+            className={navItem}
           >
-            <FontAwesomeIcon icon={faHouse} className="h-5 w-5 text-black" />
-            <span className={navLabel}>Home</span>
+            <HomeIcon active={isHomeActive} className={navIcon} />
           </Link>
 
           <button
             type="button"
+            aria-label="Booking"
+            aria-pressed={isBookingActive}
             onClick={() => setActiveModal("booking")}
-            className={`${navItem} border-r border-neutral-200`}
+            className={navItem}
           >
-            <FontAwesomeIcon
-              icon={faCalendarCheck}
-              className="h-5 w-5 text-black"
-            />
-            <span className={navLabel}>Booking</span>
+            <BookingIcon className={navIcon} />
           </button>
 
           <button
             type="button"
+            aria-label="Test Drive"
+            aria-pressed={isTestDriveActive}
             onClick={() => setActiveModal("testdrive")}
-            className={`${navItem} border-r border-neutral-200`}
+            className={navItem}
           >
-            <FontAwesomeIcon icon={faCar} className="h-5 w-5 text-black" />
-            <span className={navLabel}>Test Drive</span>
+            <TestDriveIcon className={navIcon} />
           </button>
 
           <a
             href={`https://wa.me/${WHATSAPP_PHONE_NUMBER}?text=${whatsappInquireMsg}`}
             target="_blank"
             rel="noopener noreferrer"
+            aria-label="Support"
             className={navItem}
           >
-            <FontAwesomeIcon icon={faHeadset} className="h-5 w-5 text-black" />
-            <span className={navLabel}>Support</span>
+            <SupportIcon className={navIcon} />
           </a>
         </div>
       </aside>
@@ -210,13 +290,14 @@ export default function MobileStickyBar({
               {/* Header */}
               <div className="border-b border-neutral-200 pb-3">
                 <h2 className="text-lg font-bold text-black flex items-center gap-2">
-                  <FontAwesomeIcon
-                    icon={activeModal === "booking" ? faCalendarCheck : faCar}
-                    className="text-black"
-                  />
+                  {activeModal === "booking" ? (
+                    <BookingIcon className="h-6 w-6" />
+                  ) : (
+                    <TestDriveIcon className="h-6 w-6" />
+                  )}
                   {activeModal === "booking"
-                    ? "Formulir Booking"
-                    : "Formulir Test Drive"}
+                    ? "Booking"
+                    : "Test Drive"}
                 </h2>
               </div>
 

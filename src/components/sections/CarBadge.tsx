@@ -17,7 +17,7 @@ interface CarBadgeProps {
 }
 
 const CONDITION_STYLES: Record<ConditionType, string> = {
-  New: "bg-secondary text-primary",
+  New: "bg-secondary-dark text-primary",
   Used: "bg-second text-primary",
   Exclusive: "bg-accent text-secondary",
 };
