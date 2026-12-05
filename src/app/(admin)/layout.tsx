@@ -1,5 +1,6 @@
 "use client";
 
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { IconDefinition } from "@fortawesome/fontawesome-svg-core";
@@ -8,11 +9,18 @@ import {
   faCirclePlus,
   faCalendarCheck,
   faCommentDots,
+  faHandHoldingDollar,
   faArrowRightFromBracket,
   faHouse,
 } from "@fortawesome/free-solid-svg-icons";
 import { createClient } from "@/lib/supabase/client";
 import FontAwesomeIcon from "@/components/common/FontAwesomeIcon";
+import {
+  ADMIN_SUBMISSIONS_PATH,
+  LOGIN_PATH,
+  SELL_CAR_PATH,
+} from "@/lib/routes";
+import { SUBMISSIONS_CHANGED_EVENT } from "@/lib/submissions";
 
 interface AdminNavItem {
   href: string;
@@ -20,11 +28,14 @@ interface AdminNavItem {
   icon: IconDefinition;
 }
 
-const LOGIN_PATH = "/admin/login";
-
 const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
   { href: "/admin/cars", label: "Katalog Mobil", icon: faCarSide },
   { href: "/admin/cars/new", label: "Tambah Mobil", icon: faCirclePlus },
+  {
+    href: ADMIN_SUBMISSIONS_PATH,
+    label: "Pengajuan Jual Mobil",
+    icon: faHandHoldingDollar,
+  },
   {
     href: "/admin/settings",
     label: "Booking & Test Drive",
@@ -36,6 +47,78 @@ const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
 const FOOTER_BUTTON_CLASS =
   "flex w-full items-center justify-center gap-3 rounded-md px-3 py-3 text-[15px] font-semibold transition-all duration-150 active:scale-[0.98] md:justify-start";
 
+/**
+ * Memastikan yang membuka panel adalah admin (non-admin dialihkan ke area
+ * penjual) dan mengambil jumlah pengajuan yang menunggu untuk badge sidebar.
+ */
+function useAdminGuard(pathname: string) {
+  const router = useRouter();
+  const [pendingCount, setPendingCount] = useState(0);
+
+  const loadPendingCount = useCallback(async () => {
+    const supabase = createClient();
+
+    const { count } = await supabase
+      .from("car_submissions")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "pending");
+
+    setPendingCount(count ?? 0);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const verify = async () => {
+      const supabase = createClient();
+
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (cancelled) return;
+
+      // Belum login: arahkan ke halaman masuk, lalu kembali ke halaman ini.
+      if (!user) {
+        router.replace(`${LOGIN_PATH}?next=${encodeURIComponent(pathname)}`);
+        return;
+      }
+
+      const { data: profile, error } = await supabase
+        .from("profiles")
+        .select("role")
+        .eq("id", user.id)
+        .maybeSingle();
+
+      // Gagal membaca profil bukan berarti "bukan admin"; jangan mengalihkan.
+      if (cancelled || error) return;
+
+      if (profile?.role !== "admin") {
+        router.replace(SELL_CAR_PATH);
+        return;
+      }
+
+      await loadPendingCount();
+    };
+
+    void verify();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [pathname, router, loadPendingCount]);
+
+  // Diperbarui setelah admin menyetujui / menolak pengajuan.
+  useEffect(() => {
+    const handleChange = () => void loadPendingCount();
+
+    window.addEventListener(SUBMISSIONS_CHANGED_EVENT, handleChange);
+    return () =>
+      window.removeEventListener(SUBMISSIONS_CHANGED_EVENT, handleChange);
+  }, [loadPendingCount]);
+
+  return pendingCount;
+}
+
 export default function AdminLayout({
   children,
 }: Readonly<{
@@ -43,6 +126,7 @@ export default function AdminLayout({
 }>) {
   const pathname = usePathname();
   const router = useRouter();
+  const pendingCount = useAdminGuard(pathname);
 
   const handleLogout = async () => {
     const supabase = createClient();
@@ -50,12 +134,6 @@ export default function AdminLayout({
     router.push(LOGIN_PATH);
     router.refresh();
   };
-
-  if (pathname === LOGIN_PATH) {
-    return (
-      <main className="min-h-screen bg-surface text-secondary">{children}</main>
-    );
-  }
 
   return (
     <div className="flex min-h-screen bg-surface font-sans text-secondary antialiased">
@@ -70,6 +148,8 @@ export default function AdminLayout({
           <nav className="space-y-1" aria-label="Admin Navigation">
             {ADMIN_NAV_ITEMS.map((item) => {
               const isActive = pathname === item.href;
+              const showBadge =
+                item.href === ADMIN_SUBMISSIONS_PATH && pendingCount > 0;
 
               return (
                 <Link
@@ -77,7 +157,7 @@ export default function AdminLayout({
                   href={item.href}
                   title={item.label}
                   aria-current={isActive ? "page" : undefined}
-                  className={`flex items-center justify-center gap-3 rounded-md px-3 py-4 text-[13px] font-semibold transition-colors active:scale-[0.98] md:justify-start ${
+                  className={`relative flex items-center justify-center gap-3 rounded-md px-3 py-4 text-[13px] font-semibold transition-colors active:scale-[0.98] md:justify-start ${
                     isActive
                       ? "bg-blue-600 text-primary"
                       : "text-muted hover:bg-surface"
@@ -91,6 +171,20 @@ export default function AdminLayout({
                     }`}
                   />
                   <span className="hidden md:inline">{item.label}</span>
+                  {showBadge && (
+                    <>
+                      <span
+                        aria-label={`${pendingCount} pengajuan menunggu`}
+                        className="ml-auto hidden min-w-5 items-center justify-center rounded-full bg-second px-1.5 text-[11px] font-bold leading-5 text-primary md:inline-flex"
+                      >
+                        {pendingCount}
+                      </span>
+                      <span
+                        aria-hidden="true"
+                        className="absolute right-1.5 top-1.5 h-2.5 w-2.5 rounded-full bg-second md:hidden"
+                      />
+                    </>
+                  )}
                 </Link>
               );
             })}

@@ -2,7 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { createClient as createPublicClient } from "@supabase/supabase-js";
-import { revalidatePath, updateTag, unstable_cache } from "next/cache";
+import { unstable_cache } from "next/cache";
 import type {
   ConditionType,
   TransmissionType,
@@ -10,15 +10,16 @@ import type {
   CarStatus,
 } from "@/types/cars";
 import type { Database } from "@/types/database";
+import { revalidateCarPages } from "@/lib/car-revalidate";
 import {
-  DEALER_OWNER_COUNT,
-  MAX_DOCUMENTS,
-  MAX_DOCUMENT_LENGTH,
-  MAX_FEATURES,
-  MAX_FEATURE_LENGTH,
-  hasTag,
-  normalizeTag,
-} from "@/lib/car-details";
+  toCity,
+  toDocuments,
+  toEngineCc,
+  toFeatures,
+  toOwnerCount,
+  toPlateCode,
+  toSeats,
+} from "@/lib/car-sanitizers";
 
 interface CarDetailColumns {
   owner_count?: number | null;
@@ -33,11 +34,6 @@ interface CarDetailColumns {
 type CarRow = Database["public"]["Tables"]["cars"]["Row"];
 type CarInsert = Database["public"]["Tables"]["cars"]["Insert"];
 type CarUpdate = Database["public"]["Tables"]["cars"]["Update"];
-
-const MAX_OWNER_COUNT = 4;
-const MAX_SEATS = 60;
-const MAX_ENGINE_CC = 20000;
-const MAX_CITY_LENGTH = 60;
 
 const getAnonSupabase = () =>
   createPublicClient<Database>(
@@ -68,77 +64,6 @@ export interface CreateCarInput extends CarDetailColumns {
 }
 
 export type UpdateCarInput = Partial<CreateCarInput>;
-
-function toBoundedInt(
-  value: number | null | undefined,
-  min: number,
-  max: number,
-) {
-  if (typeof value !== "number" || !Number.isFinite(value)) return null;
-  const rounded = Math.round(value);
-  return rounded >= min && rounded <= max ? rounded : null;
-}
-
-function toOwnerCount(value: number | null | undefined) {
-  return toBoundedInt(value, DEALER_OWNER_COUNT, MAX_OWNER_COUNT);
-}
-
-function toSeats(value: number | null | undefined) {
-  return toBoundedInt(value, 1, MAX_SEATS);
-}
-
-function toEngineCc(value: number | null | undefined) {
-  return toBoundedInt(value, 1, MAX_ENGINE_CC);
-}
-
-function toPlateCode(value: string | null | undefined) {
-  const code = value?.trim().toUpperCase();
-  return code && /^[A-Z]{1,2}$/.test(code) ? code : null;
-}
-
-function toCity(value: string | null | undefined) {
-  const city = value?.replace(/\s+/g, " ").trim().slice(0, MAX_CITY_LENGTH);
-  return city || null;
-}
-
-function toTags(
-  value: string[] | null | undefined,
-  maxItems: number,
-  maxLength: number,
-) {
-  const result: string[] = [];
-
-  for (const item of value ?? []) {
-    if (typeof item !== "string") continue;
-
-    const tag = normalizeTag(item, maxLength);
-    if (!tag || hasTag(result, tag)) continue;
-
-    result.push(tag);
-    if (result.length >= maxItems) break;
-  }
-
-  return result;
-}
-
-const toFeatures = (value: string[] | null | undefined) =>
-  toTags(value, MAX_FEATURES, MAX_FEATURE_LENGTH);
-
-const toDocuments = (value: string[] | null | undefined) =>
-  toTags(value, MAX_DOCUMENTS, MAX_DOCUMENT_LENGTH);
-
-function revalidateCarPages(slugs: (string | null | undefined)[] = []) {
-  updateTag("cars");
-
-  revalidatePath("/admin/cars");
-  revalidatePath("/cars");
-  revalidatePath("/cars/[slug]", "page");
-  revalidatePath("/");
-
-  for (const slug of new Set(slugs.filter(Boolean))) {
-    revalidatePath(`/cars/${slug}`);
-  }
-}
 
 export async function createCar(data: CreateCarInput): Promise<void> {
   const supabase = await createClient();

@@ -17,7 +17,9 @@ import {
   getConditionHref,
   type ConditionFilterValue,
 } from "@/lib/inventory";
+import { LOGIN_PATH, SELL_CAR_PATH, getHomePath } from "@/lib/routes";
 import type { CarStatus } from "@/types/cars";
+import type { UserRole } from "@/types/profiles";
 
 interface NavItem {
   href: string;
@@ -25,7 +27,6 @@ interface NavItem {
   condition?: ConditionFilterValue;
 }
 
-const WHATSAPP_URL = "https://wa.me/6283120996468";
 const SEARCH_PLACEHOLDER_TEXT = "Klik disini untuk mencari mobil";
 
 /** Status yang dihitung sebagai "tersedia" (sama dengan halaman inventaris). */
@@ -60,6 +61,13 @@ function buildBrandHints(rows: { brand: string | null }[]): string[] {
     .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))
     .slice(0, MAX_BRAND_HINTS)
     .map(({ label, count }) => `Mobil ${label} Tersedia ${count} Unit`);
+}
+
+/** Tombol akun di navbar menyesuaikan role pengguna. */
+function getAuthLink(role: UserRole | null) {
+  if (role === "admin") return { href: getHomePath(role), label: "Dashboard" };
+  if (role === "seller") return { href: getHomePath(role), label: "Akun Saya" };
+  return { href: LOGIN_PATH, label: "Masuk" };
 }
 
 function TypewriterPlaceholder({ texts }: { texts: string[] }) {
@@ -119,7 +127,7 @@ export default function Navbar() {
   const isOnInventory = pathname.startsWith(INVENTORY_PATH);
 
   const [isDesktopSearchOpen, setIsDesktopSearchOpen] = useState(false);
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [role, setRole] = useState<UserRole | null>(null);
   const [brandHints, setBrandHints] = useState<string[]>([]);
 
   const [searchQuery, setSearchQuery] = useState(currentSearchInUrl);
@@ -139,8 +147,7 @@ export default function Navbar() {
     [brandHints],
   );
 
-  const authHref = isLoggedIn ? "/admin/dashboard" : "/admin/login";
-  const authLabel = isLoggedIn ? "Dashboard" : "Masuk";
+  const { href: authHref, label: authLabel } = getAuthLink(role);
 
   const isNavItemActive = (item: NavItem) =>
     item.condition === undefined
@@ -165,20 +172,41 @@ export default function Navbar() {
     router.push(query ? `${basePath}?${query}` : basePath);
   }, [pathname, router, searchParams]);
 
+  // Sinkronkan status login + role (admin / penjual) dari tabel profiles.
   useEffect(() => {
     const supabase = createClient();
+    let cancelled = false;
+
+    const syncRole = async (userId: string | undefined) => {
+      if (!userId) {
+        if (!cancelled) setRole(null);
+        return;
+      }
+
+      const { data } = await supabase
+        .from("profiles")
+        .select("role")
+        .eq("id", userId)
+        .maybeSingle();
+
+      if (!cancelled) setRole(data?.role ?? "seller");
+    };
 
     supabase.auth.getSession().then(({ data: { session } }) => {
-      setIsLoggedIn(!!session);
+      void syncRole(session?.user.id);
     });
 
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
-      setIsLoggedIn(!!session);
+      // Jangan memanggil Supabase langsung di dalam callback ini (bisa deadlock).
+      setTimeout(() => void syncRole(session?.user.id), 0);
     });
 
-    return () => subscription.unsubscribe();
+    return () => {
+      cancelled = true;
+      subscription.unsubscribe();
+    };
   }, []);
 
   // Ambil jumlah unit per merek untuk teks placeholder pencarian.
@@ -209,7 +237,7 @@ export default function Navbar() {
     <>
       <MobileHeader
         links={mobileLinks}
-        sellVehicleHref={WHATSAPP_URL}
+        sellVehicleHref={SELL_CAR_PATH}
         authHref={authHref}
         authLabel={authLabel}
       />
@@ -273,14 +301,12 @@ export default function Navbar() {
           </nav>
 
           <div className="flex w-36 shrink-0 flex-col gap-1">
-            <a
-              href={WHATSAPP_URL}
-              target="_blank"
-              rel="noopener noreferrer"
+            <Link
+              href={SELL_CAR_PATH}
               className="flex h-8 items-center justify-center bg-accent text-[11px] font-extrabold uppercase italic tracking-wider text-secondary-dark transition-all duration-200 hover:bg-accent-dark focus:outline-none focus:ring-2 focus:ring-accent-dark focus:ring-offset-2 focus:ring-offset-primary active:scale-[0.98]"
             >
               Jual Mobil Anda
-            </a>
+            </Link>
             <Link
               href={authHref}
               className="flex h-8 items-center justify-center bg-secondary text-[11px] font-extrabold uppercase italic tracking-wider text-primary transition-all duration-200 hover:bg-secondary-dark focus:outline-none focus:ring-2 focus:ring-secondary-dark focus:ring-offset-2 focus:ring-offset-primary active:scale-[0.98]"

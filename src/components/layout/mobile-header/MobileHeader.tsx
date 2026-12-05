@@ -1,104 +1,76 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
-import { AnimatePresence } from "framer-motion";
-import { MenuIcon, SearchIcon } from "./HeaderIcons";
-import HeaderToggle from "./HeaderToggle";
-import MobileMenuPanel, { type MobileNavLink } from "./MobileMenuPanel";
-import MobileSearchPanel from "./MobileSearchPanel";
+import { motion } from "framer-motion";
 
-type ActivePanel = "idle" | "search" | "menu";
-type TogglePanel = Exclude<ActivePanel, "idle">;
-
-interface MobileHeaderProps {
-  links: MobileNavLink[];
-  sellVehicleHref: string;
-  authHref: string;
-  authLabel: string;
+export interface MobileNavLink {
+  label: string;
+  href: string;
+  isActive: boolean;
 }
 
-const HOME_HREF = "/cars";
+interface MobileMenuPanelProps {
+  links: MobileNavLink[];
+  /** null = sembunyikan tombol "Jual Mobil Anda" (mis. user sudah login). */
+  sellVehicleHref: string | null;
+  authHref: string;
+  authLabel: string;
+  onClose: () => void;
+}
 
-export default function MobileHeader({
+export default function MobileMenuPanel({
   links,
   sellVehicleHref,
   authHref,
   authLabel,
-}: MobileHeaderProps) {
-  const [activePanel, setActivePanel] = useState<ActivePanel>("idle");
-
-  const closePanel = () => setActivePanel("idle");
-
-  const togglePanel = (panel: TogglePanel) =>
-    setActivePanel((current) => (current === panel ? "idle" : panel));
-
-  useEffect(() => {
-    document.body.style.overflow = activePanel === "menu" ? "hidden" : "";
-    return () => {
-      document.body.style.overflow = "";
-    };
-  }, [activePanel]);
-
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setActivePanel("idle");
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, []);
-
+  onClose,
+}: MobileMenuPanelProps) {
   return (
-    <header className="fixed left-0 top-0 z-50 w-full lg:hidden">
-      <div className="relative z-20 flex h-20 items-stretch border-b-4 border-[#004a87] bg-white">
-        <HeaderToggle
-          label="Cari"
-          icon={<SearchIcon />}
-          isActive={activePanel === "search"}
-          onClick={() => togglePanel("search")}
-        />
+    <motion.section
+      aria-label="Menu utama"
+      initial={{ opacity: 1, clipPath: "inset(0% 0% 100% 0%)" }}
+      animate={{ opacity: 1, clipPath: "inset(0% 0% 0% 0%)" }}
+      exit={{ opacity: 1, clipPath: "inset(0% 0% 100% 0%)" }}
+      transition={{ duration: 0.75, ease: [0.22, 1, 0.36, 1] }}
+      style={{ willChange: "clip-path" }}
+      className="absolute inset-x-0 top-full h-[calc(100dvh-5rem)] overflow-y-auto overscroll-contain bg-[#f3f3f3] px-2 pb-8 pt-[22px]"
+    >
+      <nav>
+        <ul className="flex flex-col gap-[15px]">
+          {links.map(({ label, href, isActive }) => (
+            <li key={href}>
+              <Link
+                href={href}
+                onClick={onClose}
+                aria-current={isActive ? "page" : undefined}
+                className="relative flex h-[60px] items-center justify-center border border-[#d9d9d9] bg-white text-[17px] font-bold uppercase tracking-wide text-[#004a87] transition-colors active:bg-neutral-50"
+              >
+                {label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
+
+      <div className="mt-[26px] flex flex-col gap-[15px]">
+        {sellVehicleHref && (
+          <Link
+            href={sellVehicleHref}
+            onClick={onClose}
+            className="flex h-[60px] items-center justify-center bg-accent text-[17px] font-bold uppercase italic tracking-wide text-[#004a87] transition-[filter] active:brightness-95"
+          >
+            Jual Mobil Anda
+          </Link>
+        )}
 
         <Link
-          href={HOME_HREF}
-          onClick={closePanel}
-          aria-label="Homepage"
-          className="flex flex-1 items-center justify-center"
+          href={authHref}
+          onClick={onClose}
+          className="flex h-[60px] items-center justify-center bg-[#004a87] text-[17px] font-bold uppercase italic tracking-wide text-white transition-[filter] active:brightness-110"
         >
-          <Image
-            src="/images/logo.png"
-            alt="Showroom Logo"
-            width={180}
-            height={56}
-            priority
-            className="h-auto max-h-12 w-auto object-contain"
-          />
+          {authLabel}
         </Link>
-
-        <HeaderToggle
-          label="Menu"
-          icon={<MenuIcon />}
-          isActive={activePanel === "menu"}
-          onClick={() => togglePanel("menu")}
-        />
       </div>
-
-      <AnimatePresence mode="wait">
-        {activePanel === "search" && (
-          <MobileSearchPanel key="search" onClose={closePanel} />
-        )}
-        {activePanel === "menu" && (
-          <MobileMenuPanel
-            key="menu"
-            links={links}
-            sellVehicleHref={sellVehicleHref}
-            authHref={authHref}
-            authLabel={authLabel}
-            onClose={closePanel}
-          />
-        )}
-      </AnimatePresence>
-    </header>
+    </motion.section>
   );
 }
