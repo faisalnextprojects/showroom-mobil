@@ -235,9 +235,8 @@ export default async function CarDetailPage({ params }: CarDetailPageProps) {
     { label: "Tahun", value: car.year },
     { label: "Jarak Tempuh", value: mileageLabel },
     { label: "Transmisi", value: car.transmission },
-    { label: "Bahan Bakar", value: fuelLabel },
-    { label: "Mesin", value: engineLabel },
-    { label: "Pemilik", value: ownerLabel },
+    { label: "Kode Wilayah", value: plateLabel },
+    { label: "Asal Unit", value: car.city },
   ];
 
   const fullSpecs: SpecItem[] = [
@@ -252,8 +251,8 @@ export default async function CarDetailPage({ params }: CarDetailPageProps) {
     { label: "Kapasitas Mesin", value: engineLabel },
     { label: "Jumlah Kursi", value: seatsLabel },
     { label: "Pemilik", value: ownerLabel },
-    { label: "Plat Nomor", value: plateLabel },
-    { label: "Kota", value: car.city },
+    { label: "Kode Wilayah", value: plateLabel },
+    { label: "Asal Unit", value: car.city },
   ];
 
   const exteriorImages = car.exterior_images ?? [];
@@ -301,8 +300,6 @@ export default async function CarDetailPage({ params }: CarDetailPageProps) {
                 </h1>
                 {car.city && (
                   <p className="text-sm text-muted">
-                    Lokasi unit:{" "}
-                    <span className="text-secondary">{car.city}</span>
                   </p>
                 )}
               </header>
