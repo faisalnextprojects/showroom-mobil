@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import {
   SUBMISSION_STATUSES,
+  type CarSubmission,
   type CarSubmissionWithCar,
   type SubmissionStatus,
 } from "@/types/submissions";
@@ -24,6 +25,27 @@ export async function getMySubmissions(
   }
 
   return (data ?? []) as CarSubmissionWithCar[];
+}
+
+/** Satu pengajuan milik penjual (untuk halaman edit). Null bila bukan miliknya. */
+export async function getMySubmissionById(
+  userId: string,
+  id: string,
+): Promise<CarSubmission | null> {
+  const supabase = await createClient();
+
+  const { data, error } = await supabase
+    .from("car_submissions")
+    .select("*")
+    .eq("id", id)
+    .eq("seller_id", userId)
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(`Gagal memuat pengajuan: ${error.message}`);
+  }
+
+  return data;
 }
 
 /** Semua pengajuan, opsional difilter status. Hanya admin yang lolos RLS. */

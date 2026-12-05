@@ -41,8 +41,9 @@ import {
   removeAt,
 } from "@/lib/car-form-utils";
 import { useImageGallery, type ImageCategory } from "@/hooks/useImageGallery";
-import { submitCarForSale } from "@/lib/actions/submission";
+import { submitCarForSale, updateSubmission } from "@/lib/actions/submission";
 import { SELL_CAR_PATH } from "@/lib/routes";
+import type { CarSubmission, SubmitCarInput } from "@/types/submissions";
 import {
   MAX_DESCRIPTION_LENGTH,
   MAX_TEXT_LENGTH,
@@ -54,6 +55,8 @@ interface SellCarFormProps {
   sellerId: string;
   defaultName: string;
   defaultPhone: string;
+  /** Diisi saat mengedit pengajuan yang ditolak; kosong = pengajuan baru. */
+  submission?: CarSubmission;
 }
 
 const UPLOADERS: {
@@ -87,21 +90,26 @@ export default function SellCarForm({
   sellerId,
   defaultName,
   defaultPhone,
+  submission,
 }: SellCarFormProps) {
   const router = useRouter();
   const { gallery, uploadingCategory, error, upload, remove, coverImage } =
-    useImageGallery(getUploadFolder(sellerId));
+    useImageGallery(getUploadFolder(sellerId), submission);
 
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
 
-  const [brand, setBrand] = useState<string>(BRANDS[0]);
-  const [model, setModel] = useState("");
-  const [variant, setVariant] = useState("");
-  const [price, setPrice] = useState(0);
+  const [brand, setBrand] = useState<string>(submission?.brand ?? BRANDS[0]);
+  const [model, setModel] = useState(submission?.model ?? "");
+  const [variant, setVariant] = useState(submission?.variant ?? "");
+  const [price, setPrice] = useState(submission?.price ?? 0);
 
-  const [features, setFeatures] = useState<string[]>([]);
-  const [documents, setDocuments] = useState<string[]>([]);
+  const [features, setFeatures] = useState<string[]>(
+    submission?.features ?? [],
+  );
+  const [documents, setDocuments] = useState<string[]>(
+    submission?.documents ?? [],
+  );
 
   const title = generateTitle(model, variant);
   const isBusy = loading || uploadingCategory !== null;
@@ -127,7 +135,7 @@ export default function SellCarForm({
     setErrorMsg("");
 
     try {
-      await submitCarForSale({
+      const input: SubmitCarInput = {
         seller_name: String(formData.get("seller_name") ?? ""),
         seller_phone: sellerPhone,
         brand,
@@ -152,7 +160,11 @@ export default function SellCarForm({
         images: gallery.images,
         exterior_images: gallery.exterior_images,
         interior_images: gallery.interior_images,
-      });
+      };
+
+      await (submission
+        ? updateSubmission(submission.id, input)
+        : submitCarForSale(input));
 
       router.push(`${SELL_CAR_PATH}?terkirim=1`);
       router.refresh();
@@ -241,7 +253,7 @@ export default function SellCarForm({
               <input
                 type="number"
                 name="year"
-                defaultValue={new Date().getFullYear()}
+                defaultValue={submission?.year ?? new Date().getFullYear()}
                 required
                 className={INPUT_CLASS}
               />
@@ -253,6 +265,7 @@ export default function SellCarForm({
                 name="mileage"
                 min="0"
                 required
+                defaultValue={submission?.mileage ?? ""}
                 placeholder="45000"
                 className={INPUT_CLASS}
               />
@@ -261,7 +274,9 @@ export default function SellCarForm({
             <Field label="Transmisi *">
               <select
                 name="transmission"
-                defaultValue={TRANSMISSION_OPTIONS[0]}
+                defaultValue={
+                  submission?.transmission ?? TRANSMISSION_OPTIONS[0]
+                }
                 className={INPUT_CLASS}
               >
                 {TRANSMISSION_OPTIONS.map((option) => (
@@ -275,7 +290,7 @@ export default function SellCarForm({
             <Field label="Bahan Bakar *">
               <select
                 name="fuel_type"
-                defaultValue={FUEL_OPTIONS[0]}
+                defaultValue={submission?.fuel_type ?? FUEL_OPTIONS[0]}
                 className={INPUT_CLASS}
               >
                 {FUEL_OPTIONS.map((option) => (
@@ -293,6 +308,7 @@ export default function SellCarForm({
                   name="engine_cc"
                   min="0"
                   step="1"
+                  defaultValue={submission?.engine_cc ?? ""}
                   placeholder="1500"
                   className={`${INPUT_CLASS} pr-10`}
                 />
@@ -303,7 +319,11 @@ export default function SellCarForm({
             </Field>
 
             <Field label="Jumlah Kursi">
-              <select name="seats" defaultValue="" className={INPUT_CLASS}>
+              <select
+                name="seats"
+                defaultValue={submission?.seats ?? ""}
+                className={INPUT_CLASS}
+              >
                 <option value="">Pilih jumlah kursi</option>
                 {SEAT_OPTIONS.map((option) => (
                   <option key={option.value} value={option.value}>
@@ -321,7 +341,11 @@ export default function SellCarForm({
         >
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
             <Field label="Pemilik">
-              <select name="owner_count" defaultValue="" className={INPUT_CLASS}>
+              <select
+                name="owner_count"
+                defaultValue={submission?.owner_count ?? ""}
+                className={INPUT_CLASS}
+              >
                 <option value="">Pilih pemilik</option>
                 {SELLER_OWNER_OPTIONS.map((option) => (
                   <option key={option.value} value={option.value}>
@@ -332,7 +356,11 @@ export default function SellCarForm({
             </Field>
 
             <Field label="Plat Nomor">
-              <select name="plate_code" defaultValue="" className={INPUT_CLASS}>
+              <select
+                name="plate_code"
+                defaultValue={submission?.plate_code ?? ""}
+                className={INPUT_CLASS}
+              >
                 <option value="">Pilih kode plat</option>
                 {PLATE_GROUPS.map((group) => (
                   <optgroup key={group.island} label={group.island}>
@@ -352,6 +380,7 @@ export default function SellCarForm({
                 name="city"
                 list="seller-city-suggestions"
                 maxLength={60}
+                defaultValue={submission?.city ?? ""}
                 placeholder="Jakarta Selatan"
                 className={INPUT_CLASS}
               />
@@ -432,6 +461,7 @@ export default function SellCarForm({
           <textarea
             name="description"
             rows={5}
+            defaultValue={submission?.description ?? ""}
             maxLength={MAX_DESCRIPTION_LENGTH}
             aria-label="Deskripsi mobil"
             placeholder="Contoh: Pajak hidup, servis rutin di bengkel resmi, tidak pernah banjir..."
@@ -518,7 +548,11 @@ export default function SellCarForm({
                 disabled={isBusy}
                 className="h-11 w-full cursor-pointer rounded-md bg-accent text-sm font-bold text-neutral-900 transition-colors hover:bg-accent-dark disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {loading ? "Mengirim..." : "Kirim Pengajuan"}
+                {loading
+                  ? "Mengirim..."
+                  : submission
+                    ? "Kirim Ulang Pengajuan"
+                    : "Kirim Pengajuan"}
               </button>
               <button
                 type="button"

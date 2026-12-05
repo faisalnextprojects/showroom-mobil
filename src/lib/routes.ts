@@ -4,13 +4,15 @@ export const LOGIN_PATH = "/masuk";
 export const SELL_CAR_PATH = "/jual-mobil";
 export const SELL_CAR_NEW_PATH = "/jual-mobil/baru";
 
-export const ADMIN_LOGIN_PATH = "/admin/login";
+export const getSellCarEditPath = (id: string) => `${SELL_CAR_PATH}/${id}/edit`;
+
+export const ADMIN_CARS_PATH = "/admin/cars";
 export const ADMIN_DASHBOARD_PATH = "/admin/dashboard";
 export const ADMIN_SUBMISSIONS_PATH = "/admin/jual-mobil";
 
 /** Halaman tujuan default setelah login, sesuai role. */
 export function getHomePath(role: UserRole | null | undefined): string {
-  return role === "admin" ? ADMIN_DASHBOARD_PATH : SELL_CAR_PATH;
+  return role === "admin" ? ADMIN_CARS_PATH : SELL_CAR_PATH;
 }
 
 /**

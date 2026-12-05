@@ -1,76 +1,112 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { motion } from "framer-motion";
+import Image from "next/image";
+import { usePathname } from "next/navigation";
+import { AnimatePresence } from "framer-motion";
+import MobileMenuPanel, { type MobileNavLink } from "./MobileMenuPanel";
 
-export interface MobileNavLink {
-  label: string;
-  href: string;
-  isActive: boolean;
-}
-
-interface MobileMenuPanelProps {
+interface MobileHeaderProps {
   links: MobileNavLink[];
-  /** null = sembunyikan tombol "Jual Mobil Anda" (mis. user sudah login). */
   sellVehicleHref: string | null;
   authHref: string;
   authLabel: string;
-  onClose: () => void;
 }
 
-export default function MobileMenuPanel({
+export default function MobileHeader({
   links,
   sellVehicleHref,
   authHref,
   authLabel,
-  onClose,
-}: MobileMenuPanelProps) {
+}: MobileHeaderProps) {
+  const pathname = usePathname();
+
+  const [isOpen, setIsOpen] = useState(false);
+  const [prevPathname, setPrevPathname] = useState(pathname);
+
+  // Tutup menu otomatis setiap kali pindah halaman.
+  if (prevPathname !== pathname) {
+    setPrevPathname(pathname);
+    setIsOpen(false);
+  }
+
+  const closeMenu = () => setIsOpen(false);
+
+  // Saat menu terbuka: kunci scroll halaman dan tutup dengan Escape.
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setIsOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [isOpen]);
+
   return (
-    <motion.section
-      aria-label="Menu utama"
-      initial={{ opacity: 1, clipPath: "inset(0% 0% 100% 0%)" }}
-      animate={{ opacity: 1, clipPath: "inset(0% 0% 0% 0%)" }}
-      exit={{ opacity: 1, clipPath: "inset(0% 0% 100% 0%)" }}
-      transition={{ duration: 0.75, ease: [0.22, 1, 0.36, 1] }}
-      style={{ willChange: "clip-path" }}
-      className="absolute inset-x-0 top-full h-[calc(100dvh-5rem)] overflow-y-auto overscroll-contain bg-[#f3f3f3] px-2 pb-8 pt-[22px]"
-    >
-      <nav>
-        <ul className="flex flex-col gap-[15px]">
-          {links.map(({ label, href, isActive }) => (
-            <li key={href}>
-              <Link
-                href={href}
-                onClick={onClose}
-                aria-current={isActive ? "page" : undefined}
-                className="relative flex h-[60px] items-center justify-center border border-[#d9d9d9] bg-white text-[17px] font-bold uppercase tracking-wide text-[#004a87] transition-colors active:bg-neutral-50"
-              >
-                {label}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
-
-      <div className="mt-[26px] flex flex-col gap-[15px]">
-        {sellVehicleHref && (
-          <Link
-            href={sellVehicleHref}
-            onClick={onClose}
-            className="flex h-[60px] items-center justify-center bg-accent text-[17px] font-bold uppercase italic tracking-wide text-[#004a87] transition-[filter] active:brightness-95"
-          >
-            Jual Mobil Anda
-          </Link>
-        )}
-
+    <header className="fixed left-0 top-0 z-50 h-20 w-full bg-primary text-secondary-dark shadow-[0_2px_10px_rgba(0,0,0,0.25)] lg:hidden">
+      <div className="flex h-full items-center justify-between px-4">
         <Link
-          href={authHref}
-          onClick={onClose}
-          className="flex h-[60px] items-center justify-center bg-[#004a87] text-[17px] font-bold uppercase italic tracking-wide text-white transition-[filter] active:brightness-110"
+          href="/cars"
+          aria-label="Homepage"
+          onClick={closeMenu}
+          className="flex shrink-0 items-center focus:outline-none focus:ring-2 focus:ring-secondary-dark focus:ring-offset-2 focus:ring-offset-primary"
         >
-          {authLabel}
+          <figure className="relative m-0 h-10 w-40">
+            <Image
+              src="/images/logo.png"
+              alt="Showroom Logo"
+              fill
+              priority
+              className="object-contain object-left"
+            />
+          </figure>
         </Link>
+
+        <button
+          type="button"
+          onClick={() => setIsOpen((prev) => !prev)}
+          aria-expanded={isOpen}
+          aria-label={isOpen ? "Tutup menu" : "Buka menu"}
+          className="-mr-2 flex h-11 w-11 cursor-pointer items-center justify-center focus:outline-none focus:ring-2 focus:ring-secondary-dark"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={2}
+            strokeLinecap="round"
+            aria-hidden="true"
+            className="h-7 w-7"
+          >
+            {isOpen ? (
+              <path d="M6 6l12 12M18 6L6 18" />
+            ) : (
+              <path d="M4 7h16M4 12h16M4 17h16" />
+            )}
+          </svg>
+        </button>
       </div>
-    </motion.section>
+
+      <AnimatePresence>
+        {isOpen && (
+          <MobileMenuPanel
+            links={links}
+            sellVehicleHref={sellVehicleHref}
+            authHref={authHref}
+            authLabel={authLabel}
+            onClose={closeMenu}
+          />
+        )}
+      </AnimatePresence>
+    </header>
   );
 }

@@ -1,9 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
+import { IconDefinition } from "@fortawesome/fontawesome-svg-core";
+import {
+  faClipboardList,
+  faCirclePlus,
+  faUserShield,
+  faArrowRightFromBracket,
+  faHouse,
+} from "@fortawesome/free-solid-svg-icons";
 import { createClient } from "@/lib/supabase/client";
+import FontAwesomeIcon from "@/components/common/FontAwesomeIcon";
 import {
   ADMIN_SUBMISSIONS_PATH,
   SELL_CAR_NEW_PATH,
@@ -15,10 +23,32 @@ interface SellerHeaderProps {
   isAdmin: boolean;
 }
 
-const NAV_ITEMS = [
-  { href: SELL_CAR_PATH, label: "Pengajuan Saya" },
-  { href: SELL_CAR_NEW_PATH, label: "Jual Mobil Baru" },
-] as const;
+interface SellerNavItem {
+  href: string;
+  label: string;
+  icon: IconDefinition;
+}
+
+const NAV_ITEMS: readonly SellerNavItem[] = [
+  { href: SELL_CAR_PATH, label: "Pengajuan Saya", icon: faClipboardList },
+  { href: SELL_CAR_NEW_PATH, label: "Jual Mobil Baru", icon: faCirclePlus },
+];
+
+const FOOTER_BUTTON_CLASS =
+  "flex w-full items-center justify-center gap-3 rounded-md px-3 py-3 text-[15px] font-semibold transition-all duration-150 active:scale-[0.98] md:justify-start";
+
+/** Mengambil maksimal dua huruf awal dari nama untuk avatar placeholder. */
+function getInitials(name: string): string {
+  const initials = name
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word[0])
+    .join("");
+
+  return initials.toUpperCase() || "?";
+}
 
 export default function SellerHeader({ name, isAdmin }: SellerHeaderProps) {
   const pathname = usePathname();
@@ -31,24 +61,32 @@ export default function SellerHeader({ name, isAdmin }: SellerHeaderProps) {
   };
 
   return (
-    <header className="border-b border-line bg-primary">
-      <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3 sm:px-6">
-        <Link href="/cars" aria-label="Kembali ke beranda" className="shrink-0">
-          <figure className="relative m-0 h-10 w-36">
-            <Image
-              src="/images/logo.png"
-              alt="Showroom Logo"
-              fill
-              priority
-              className="object-contain object-left"
-            />
-          </figure>
-        </Link>
+    <aside className="sticky top-0 flex h-screen w-16 shrink-0 flex-col justify-between border-r border-line bg-primary p-2 md:w-64 md:p-4">
+      <div className="space-y-6">
+        <header className="border-b border-line px-1 py-2 md:px-3">
+          <div
+            title={name}
+            className="flex items-center justify-center gap-3 md:justify-start"
+          >
+            <span
+              aria-hidden="true"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-600 text-sm font-bold text-white"
+            >
+              {getInitials(name)}
+            </span>
 
-        <nav
-          aria-label="Menu penjual"
-          className="order-3 flex w-full gap-1 sm:order-none sm:w-auto sm:flex-1"
-        >
+            <div className="hidden min-w-0 md:block">
+              <p className="truncate text-sm font-bold text-neutral-900">
+                {name}
+              </p>
+              <p className="text-xs text-muted">
+                {isAdmin ? "Admin" : "Penjual"}
+              </p>
+            </div>
+          </div>
+        </header>
+
+        <nav className="space-y-1" aria-label="Menu penjual">
           {NAV_ITEMS.map((item) => {
             const isActive = pathname === item.href;
 
@@ -56,42 +94,71 @@ export default function SellerHeader({ name, isAdmin }: SellerHeaderProps) {
               <Link
                 key={item.href}
                 href={item.href}
+                title={item.label}
                 aria-current={isActive ? "page" : undefined}
-                className={`rounded-md px-3 py-2 text-[13px] font-semibold transition-colors ${
+                className={`relative flex items-center justify-center gap-3 rounded-md px-3 py-4 text-[13px] font-semibold transition-colors active:scale-[0.98] md:justify-start ${
                   isActive
-                    ? "bg-accent text-neutral-900"
+                    ? "bg-blue-600 text-primary"
                     : "text-muted hover:bg-surface"
                 }`}
               >
-                {item.label}
+                <FontAwesomeIcon
+                  icon={item.icon}
+                  aria-hidden="true"
+                  className={`h-4 w-4 shrink-0 ${
+                    isActive ? "text-white" : "text-muted"
+                  }`}
+                />
+                <span className="hidden md:inline">{item.label}</span>
               </Link>
             );
           })}
         </nav>
-
-        <div className="ml-auto flex items-center gap-3">
-          <span className="hidden max-w-40 truncate text-xs font-semibold text-neutral-900 sm:block">
-            {name}
-          </span>
-
-          {isAdmin && (
-            <Link
-              href={ADMIN_SUBMISSIONS_PATH}
-              className="rounded-md border border-line px-3 py-2 text-xs font-semibold text-neutral-900 transition-colors hover:border-secondary"
-            >
-              Panel Admin
-            </Link>
-          )}
-
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="cursor-pointer rounded-md bg-second px-3 py-2 text-xs font-semibold text-primary transition-all hover:brightness-90"
-          >
-            Keluar
-          </button>
-        </div>
       </div>
-    </header>
+
+      <footer className="space-y-1 border-t border-line pt-3">
+        {isAdmin && (
+          <Link
+            href={ADMIN_SUBMISSIONS_PATH}
+            title="Panel Admin"
+            className={`${FOOTER_BUTTON_CLASS} border border-line text-neutral-900 hover:bg-surface`}
+          >
+            <FontAwesomeIcon
+              icon={faUserShield}
+              aria-hidden="true"
+              className="h-4 w-4 shrink-0"
+            />
+            <span className="hidden md:inline">Panel Admin</span>
+          </Link>
+        )}
+
+        <Link
+          href="/cars"
+          title="Beranda"
+          className={`${FOOTER_BUTTON_CLASS} bg-blue-600 text-white hover:bg-blue-700`}
+        >
+          <FontAwesomeIcon
+            icon={faHouse}
+            aria-hidden="true"
+            className="h-4 w-4 shrink-0"
+          />
+          <span className="hidden md:inline">Beranda</span>
+        </Link>
+
+        <button
+          type="button"
+          title="Keluar"
+          onClick={handleLogout}
+          className={`${FOOTER_BUTTON_CLASS} cursor-pointer bg-second text-primary hover:brightness-90`}
+        >
+          <FontAwesomeIcon
+            icon={faArrowRightFromBracket}
+            aria-hidden="true"
+            className="h-4 w-4 shrink-0"
+          />
+          <span className="hidden md:inline">Keluar</span>
+        </button>
+      </footer>
+    </aside>
   );
 }

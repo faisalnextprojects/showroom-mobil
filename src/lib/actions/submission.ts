@@ -114,7 +114,10 @@ function toImageList(value: string[] | null | undefined, userId: string) {
 function toDescription(value: string | null | undefined) {
   if (typeof value !== "string") return null;
 
-  const text = value.replace(/\r\n/g, "\n").trim().slice(0, MAX_DESCRIPTION_LENGTH);
+  const text = value
+    .replace(/\r\n/g, "\n")
+    .trim()
+    .slice(0, MAX_DESCRIPTION_LENGTH);
 
   return text || null;
 }
@@ -230,20 +233,16 @@ function revalidateSubmissionPages() {
 /* Aksi penjual                                                        */
 /* ------------------------------------------------------------------ */
 
-export async function submitCarForSale(input: SubmitCarInput): Promise<void> {
-  const user = await requireSignedIn();
-  const supabase = await createClient();
-
-  const payload = buildSubmissionPayload(input, user.id);
-
-  const { count, error: countError } = await supabase
+/** Batas jumlah pengajuan yang menunggu per penjual (anti-spam). */
+async function assertPendingQuota(supabase: Supabase, userId: string) {
+  const { count, error } = await supabase
     .from("car_submissions")
     .select("id", { count: "exact", head: true })
-    .eq("seller_id", user.id)
+    .eq("seller_id", userId)
     .eq("status", "pending");
 
-  if (countError) {
-    throw new Error(`Gagal memeriksa pengajuan: ${countError.message}`);
+  if (error) {
+    throw new Error(`Gagal memeriksa pengajuan: ${error.message}`);
   }
 
   if ((count ?? 0) >= MAX_PENDING_SUBMISSIONS) {
@@ -251,6 +250,14 @@ export async function submitCarForSale(input: SubmitCarInput): Promise<void> {
       `Anda masih memiliki ${MAX_PENDING_SUBMISSIONS} pengajuan yang menunggu persetujuan. Tunggu hingga diproses admin.`,
     );
   }
+}
+
+export async function submitCarForSale(input: SubmitCarInput): Promise<void> {
+  const user = await requireSignedIn();
+  const supabase = await createClient();
+
+  const payload = buildSubmissionPayload(input, user.id);
+  await assertPendingQuota(supabase, user.id);
 
   const { error } = await supabase.from("car_submissions").insert(payload);
 
@@ -261,7 +268,49 @@ export async function submitCarForSale(input: SubmitCarInput): Promise<void> {
   revalidateSubmissionPages();
 }
 
-export async function withdrawSubmission(id: string): Promise<void> {
+/**
+ * Penjual memperbaiki pengajuan yang DITOLAK lalu mengajukannya ulang.
+ * Status kembali ke "pending" dan catatan admin dikosongkan.
+ */
+export async function updateSubmission(
+  id: string,
+  input: SubmitCarInput,
+): Promise<void> {
+  const user = await requireSignedIn();
+  const supabase = await createClient();
+
+  const payload = buildSubmissionPayload(input, user.id);
+  await assertPendingQuota(supabase, user.id);
+
+  const { data, error } = await supabase
+    .from("car_submissions")
+    .update({
+      ...payload,
+      status: "pending",
+      admin_note: null,
+      reviewed_by: null,
+      reviewed_at: null,
+    })
+    .eq("id", id)
+    .eq("seller_id", user.id)
+    .eq("status", "rejected")
+    .select("id");
+
+  if (error) {
+    throw new Error(`Gagal memperbarui pengajuan: ${error.message}`);
+  }
+
+  if (!data?.length) {
+    throw new Error(
+      "Pengajuan tidak dapat diedit. Hanya pengajuan yang ditolak yang bisa diperbaiki.",
+    );
+  }
+
+  revalidateSubmissionPages();
+}
+
+/** Batalkan pengajuan yang menunggu, atau hapus pengajuan yang ditolak. */
+export async function deleteSubmission(id: string): Promise<void> {
   const user = await requireSignedIn();
   const supabase = await createClient();
 
@@ -270,15 +319,17 @@ export async function withdrawSubmission(id: string): Promise<void> {
     .delete()
     .eq("id", id)
     .eq("seller_id", user.id)
-    .eq("status", "pending")
+    .in("status", ["pending", "rejected"])
     .select("id");
 
   if (error) {
-    throw new Error(`Gagal membatalkan pengajuan: ${error.message}`);
+    throw new Error(`Gagal menghapus pengajuan: ${error.message}`);
   }
 
   if (!data?.length) {
-    throw new Error("Pengajuan tidak dapat dibatalkan karena sudah diproses.");
+    throw new Error(
+      "Pengajuan tidak dapat dihapus karena sudah disetujui atau tidak ditemukan.",
+    );
   }
 
   revalidateSubmissionPages();

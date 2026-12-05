@@ -11,7 +11,7 @@ import {
 
 export type ImageCategory = "images" | "exterior_images" | "interior_images";
 
-type Gallery = Record<ImageCategory, string[]>;
+export type Gallery = Record<ImageCategory, string[]>;
 
 const EMPTY_GALLERY: Gallery = {
   images: [],
@@ -49,9 +49,13 @@ async function uploadImage(folder: string, file: File) {
 /**
  * Mengelola tiga kategori foto (utama, eksterior, interior):
  * unggah ke Supabase Storage di `folder`, hapus, dan status loading/error.
+ * `initial` mengisi foto awal saat mengedit pengajuan.
  */
-export function useImageGallery(folder: string) {
-  const [gallery, setGallery] = useState<Gallery>(EMPTY_GALLERY);
+export function useImageGallery(folder: string, initial?: Partial<Gallery>) {
+  const [gallery, setGallery] = useState<Gallery>({
+    ...EMPTY_GALLERY,
+    ...initial,
+  });
   const [uploadingCategory, setUploadingCategory] =
     useState<ImageCategory | null>(null);
   const [error, setError] = useState("");

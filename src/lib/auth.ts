@@ -2,7 +2,7 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import type { User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
-import { ADMIN_LOGIN_PATH, LOGIN_PATH, SELL_CAR_PATH } from "@/lib/routes";
+import { ADMIN_CARS_PATH, LOGIN_PATH, SELL_CAR_PATH } from "@/lib/routes";
 import type { Profile } from "@/types/profiles";
 
 export interface AuthContext {
@@ -26,11 +26,15 @@ export const getCurrentProfile = cache(async (): Promise<Profile | null> => {
   if (!user) return null;
 
   const supabase = await createClient();
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("profiles")
     .select("*")
     .eq("id", user.id)
     .maybeSingle();
+
+  // Jangan disamarkan jadi "bukan admin": error di sini berarti masalah
+  // konfigurasi (mis. GRANT/RLS belum dijalankan), bukan role yang salah.
+  if (error) throw new Error(`Gagal memuat profil: ${error.message}`);
 
   return data;
 });
@@ -47,10 +51,12 @@ export async function requireUser(nextPath: string): Promise<AuthContext> {
 }
 
 /** Untuk Server Component halaman admin. */
-export async function requireAdmin(): Promise<AuthContext> {
+export async function requireAdmin(
+  nextPath: string = ADMIN_CARS_PATH,
+): Promise<AuthContext> {
   const user = await getCurrentUser();
 
-  if (!user) redirect(ADMIN_LOGIN_PATH);
+  if (!user) redirect(`${LOGIN_PATH}?next=${encodeURIComponent(nextPath)}`);
 
   const profile = await getCurrentProfile();
   if (profile?.role !== "admin") redirect(SELL_CAR_PATH);

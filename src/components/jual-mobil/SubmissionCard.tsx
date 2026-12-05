@@ -1,7 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import StatusBadge from "@/components/submissions/StatusBadge";
-import WithdrawButton from "@/components/jual-mobil/WithdrawButton";
+import DeleteSubmissionButton from "@/components/jual-mobil/DeleteSubmissionButton";
+import { getSellCarEditPath } from "@/lib/routes";
 import { formatRupiah } from "@/lib/car-form-utils";
 import { formatDate, getCoverImage } from "@/lib/submissions";
 import type { CarSubmissionWithCar } from "@/types/submissions";
@@ -68,7 +69,18 @@ export default function SubmissionCard({
         )}
 
         <div className="flex flex-wrap items-center gap-3 pt-1">
-          {status === "pending" && <WithdrawButton id={submission.id} />}
+          {status === "rejected" && (
+            <Link
+              href={getSellCarEditPath(submission.id)}
+              className="rounded-md bg-accent px-3 py-1.5 text-xs font-bold text-neutral-900 transition-colors hover:bg-accent-dark"
+            >
+              Edit &amp; Ajukan Ulang
+            </Link>
+          )}
+
+          {status !== "approved" && (
+            <DeleteSubmissionButton id={submission.id} status={status} />
+          )}
 
           {status === "approved" && car && (
             <Link
