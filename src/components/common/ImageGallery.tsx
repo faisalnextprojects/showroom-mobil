@@ -13,14 +13,18 @@ interface ImageGalleryProps {
   altText: string;
 }
 
+const PLACEHOLDER_IMAGE = "/images/placeholders/car-placeholder.jpg";
+const MAIN_IMAGE_SIZES =
+  "(max-width: 768px) 100vw, (max-width: 1200px) 70vw, 50vw";
+const THUMBNAIL_SIZES = "(max-width: 640px) 96px, 128px";
+const LIGHTBOX_SIZES = "(max-width: 1152px) 100vw, 1152px";
+
 export default function ImageGallery({ images, altText }: ImageGalleryProps) {
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [isLightboxOpen, setIsLightboxOpen] = useState(false);
 
   const activeImages =
-    images && images.length > 0
-      ? images
-      : ["/images/placeholders/car-placeholder.jpg"];
+    images && images.length > 0 ? images : [PLACEHOLDER_IMAGE];
 
   const handlePrev = useCallback(() => {
     setSelectedIndex((prev) =>
@@ -80,12 +84,11 @@ export default function ImageGallery({ images, altText }: ImageGalleryProps) {
           alt={`${altText} - Utama`}
           fill
           priority
-          sizes="(max-width: 768px) 100vw, (max-width: 1200px) 70vw, 50vw"
+          sizes={MAIN_IMAGE_SIZES}
           className="cursor-pointer object-cover object-center"
           onClick={() => setIsLightboxOpen(true)}
         />
 
-        {/* Tombol Enlarge */}
         <button
           type="button"
           onClick={() => setIsLightboxOpen(true)}
@@ -105,7 +108,6 @@ export default function ImageGallery({ images, altText }: ImageGalleryProps) {
         </button>
       </figure>
 
-      {/* Navigasi Thumbnail */}
       {activeImages.length > 1 && (
         <nav aria-label="Thumbnail galeri">
           <ul className="flex gap-2.5 overflow-x-auto pb-1 scrollbar-none">
@@ -128,9 +130,7 @@ export default function ImageGallery({ images, altText }: ImageGalleryProps) {
                       src={img}
                       alt={`${altText} thumbnail ${idx + 1}`}
                       fill
-                      loading="lazy"
-                      decoding="async"
-                      sizes="128px"
+                      sizes={THUMBNAIL_SIZES}
                       className="object-cover object-center"
                     />
                   </button>
@@ -141,7 +141,6 @@ export default function ImageGallery({ images, altText }: ImageGalleryProps) {
         </nav>
       )}
 
-      {/* Lightbox / Modal */}
       {isLightboxOpen && (
         <div
           role="dialog"
@@ -167,8 +166,7 @@ export default function ImageGallery({ images, altText }: ImageGalleryProps) {
               src={activeImages[selectedIndex]}
               alt={`${altText} - Foto ${selectedIndex + 1}`}
               fill
-              sizes="100vw"
-              priority
+              sizes={LIGHTBOX_SIZES}
               className="select-none object-contain"
             />
 

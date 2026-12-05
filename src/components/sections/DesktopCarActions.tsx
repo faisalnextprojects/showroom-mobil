@@ -150,7 +150,7 @@ export default function DesktopCarActions({ car }: DesktopCarActionsProps) {
             <header className="flex items-center justify-between border-b border-neutral-200 bg-white px-6 py-4">
               <h2
                 id="modal-title"
-                className="text-xl font-light tracking-tight text-neutral-800 sm:text-2xl"
+                className="text-xl font-semibold tracking-tight text-neutral-800 sm:text-2xl"
               >
                 {activeModal === "booking"
                   ? "Booking Kendaraan"

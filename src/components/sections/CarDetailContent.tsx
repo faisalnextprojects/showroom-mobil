@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { AnimatePresence, motion } from "framer-motion";
 import type { Car, ConditionType } from "@/types/cars";
-import CarBadge from "@/components/sections/CarBadge"; // sesuaikan path jika berbeda
+import CarBadge from "@/components/sections/CarBadge";
 
 interface CarDetailContentProps {
   car: Car;
@@ -45,6 +45,16 @@ const MAX_THUMBNAILS = 16;
 const MOBILE_THUMBNAILS = 8;
 const SWIPE_THRESHOLD_PX = 50;
 
+const MAIN_IMAGE_SIZES =
+  "(max-width: 1024px) 100vw, (max-width: 1280px) 62vw, 800px";
+const THUMBNAIL_SIZES =
+  "(max-width: 640px) 25vw, (max-width: 1024px) 12vw, 100px";
+const GRID_IMAGE_SIZES =
+  "(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw";
+const DETAIL_IMAGE_SIZES = "(max-width: 1024px) 100vw, 1200px";
+const DETAIL_IMAGE_WIDTH = 1600;
+const DETAIL_IMAGE_HEIGHT = 1067;
+
 const FADE_MOTION = {
   initial: { opacity: 0 },
   animate: { opacity: 1 },
@@ -53,10 +63,13 @@ const FADE_MOTION = {
 };
 
 const OVERLAY_BUTTON_CLASS =
-  "flex h-10 w-10 items-center justify-center bg-ink/60 text-white transition-colors hover:bg-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent";
+  "flex h-10 w-10 items-center justify-center bg-slate-900/50 text-white transition duration-200 hover:z-10 hover:scale-105  focus:outline-none focus-visible:ring-2 focus-visible:ring-accent";
 
 const ROUND_BUTTON_CLASS =
-  "flex h-10 w-10 items-center justify-center rounded-full bg-neutral-700/90 text-white shadow-lg transition-colors hover:bg-neutral-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent";
+  "flex h-9 w-9 items-center justify-center rounded-full bg-neutral-700/50 text-white shadow-lg transition-colors hover:bg-neutral-700/80 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent";
+
+const GALLERY_PREV_CLASS = `${ROUND_BUTTON_CLASS} absolute left-3 top-1/2 z-10 -translate-y-1/2 sm:-left-4`;
+const GALLERY_NEXT_CLASS = `${ROUND_BUTTON_CLASS} absolute right-3 top-1/2 z-10 -translate-y-1/2 sm:-right-4`;
 
 const GRID_ICON_POSITIONS = [2, 9.5, 17];
 
@@ -220,7 +233,7 @@ function PhotoGridViewer({
                 src={src}
                 alt=""
                 fill
-                sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                sizes={GRID_IMAGE_SIZES}
                 className="object-cover transition-opacity duration-200 hover:opacity-90"
               />
             </button>
@@ -231,7 +244,7 @@ function PhotoGridViewer({
   );
 }
 
-function PhotoDetailViewer({
+export function PhotoDetailViewer({
   images,
   altText,
   activeIndex,
@@ -251,23 +264,23 @@ function PhotoDetailViewer({
       {...FADE_MOTION}
       {...swipe}
       onClick={onClose}
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/90 p-4 sm:p-8"
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-black p-4 sm:p-8"
     >
       <figure
         onClick={(event) => event.stopPropagation()}
-        className="relative m-0 aspect-[3/2] max-h-[85vh] w-full max-w-5xl bg-black"
+        className="relative m-0 max-w-full sm:max-w-5xl"
       >
         <Image
           src={images[activeIndex]}
           alt={`${altText} - foto ke-${activeIndex + 1}`}
-          fill
-          priority
+          width={DETAIL_IMAGE_WIDTH}
+          height={DETAIL_IMAGE_HEIGHT}
           quality={85}
-          sizes="(max-width: 1024px) 100vw, 1024px"
-          className="select-none object-contain"
+          sizes={DETAIL_IMAGE_SIZES}
+          className="block h-auto max-h-[85vh] w-auto max-w-full select-none"
         />
 
-        <figcaption className="pointer-events-none absolute left-3 top-3 rounded-full bg-black px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-white">
+        <figcaption className="pointer-events-none absolute left-3 top-3 rounded-full bg-slate-900/30 px-2 py-1 text-xs font-bold uppercase tracking-wide text-white">
           {activeIndex + 1} / {total}
         </figcaption>
 
@@ -364,7 +377,6 @@ function CarGallery({ images, altText, condition }: CarGalleryProps) {
   return (
     <section aria-label={`Galeri foto ${altText}`}>
       <figure {...swipe} className="relative m-0 aspect-[4/3] sm:aspect-[16/9]">
-        {/* Clipping foto dipindah ke wrapper ini supaya badge boleh keluar dari tepi gambar */}
         <div className="absolute inset-0 overflow-hidden bg-surface">
           <button
             type="button"
@@ -377,13 +389,12 @@ function CarGallery({ images, altText, condition }: CarGalleryProps) {
               alt={`${altText} - foto ke-${activeIndex + 1}`}
               fill
               priority={activeIndex === 0}
-              sizes="(max-width: 1024px) 100vw, 66vw"
+              sizes={MAIN_IMAGE_SIZES}
               className="object-cover"
             />
           </button>
         </div>
 
-        {/* Badge kondisi: lebih ke atas dan lipatannya keluar dari tepi kiri gambar */}
         {condition && <CarBadge condition={condition} overhang />}
 
         <div className="absolute right-0 top-0 flex">
@@ -411,24 +422,22 @@ function CarGallery({ images, altText, condition }: CarGalleryProps) {
               type="button"
               onClick={showPrev}
               aria-label="Foto sebelumnya"
-              className={`${ROUND_BUTTON_CLASS} absolute left-3 top-1/2 -translate-y-1/2`}
+              className={GALLERY_PREV_CLASS}
             >
-              <ChevronLeftIcon className="h-4 w-4" />
+              <ChevronLeftIcon className="h-5 w-5" />
             </button>
             <button
               type="button"
               onClick={showNext}
               aria-label="Foto selanjutnya"
-              className={`${ROUND_BUTTON_CLASS} absolute right-3 top-1/2 -translate-y-1/2`}
+              className={GALLERY_NEXT_CLASS}
             >
-              <ChevronRightIcon className="h-4 w-4" />
+              <ChevronRightIcon className="h-5 w-5" />
             </button>
           </>
         )}
 
-        <figcaption className="pointer-events-none absolute bottom-0 right-0 bg-ink/60 px-3 py-1 text-xs font-medium text-white">
-          {activeIndex + 1} / {total}
-        </figcaption>
+        
       </figure>
 
       {hasMultiple && (
@@ -449,19 +458,25 @@ function CarGallery({ images, altText, condition }: CarGalleryProps) {
                     onClick={() => setActiveIndex(index)}
                     aria-label={`Tampilkan foto ke-${index + 1}`}
                     aria-current={isActive}
-                    className={`relative block aspect-[4/3] w-full overflow-hidden bg-surface transition-opacity ${
-                      isActive
-                        ? "ring-2 ring-accent"
-                        : "opacity-80 hover:opacity-100"
-                    }`}
+                    className="group relative block aspect-[4/3] w-full overflow-hidden bg-surface"
                   >
                     <Image
                       src={src}
                       alt=""
                       fill
-                      sizes="(max-width: 640px) 25vw, 10vw"
+                      sizes={THUMBNAIL_SIZES}
                       className="object-cover"
                     />
+                    <span
+                      aria-hidden="true"
+                      className={`pointer-events-none absolute inset-0 flex items-center justify-center text-xl font-bold text-accent transition-opacity duration-200 ${
+                        isActive
+                          ? "bg-black/60 opacity-100"
+                          : "bg-black/40 opacity-0 group-hover:opacity-100"
+                      }`}
+                    >
+                      {index + 1}
+                    </span>
                   </button>
                 </li>
               );

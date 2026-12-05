@@ -1,12 +1,12 @@
 import { notFound } from "next/navigation";
 import { unstable_cache } from "next/cache";
-import Image from "next/image";
 import { createPublicClient } from "@/lib/supabase/public";
 import Breadcrumb from "@/components/common/Breadcrumb";
 import CarDetailContent from "@/components/sections/CarDetailContent";
 import DetailSectionNav, {
   type DetailSectionLink,
 } from "@/components/sections/DetailSectionNav";
+import PhotoGrid from "@/components/sections/PhotoGrid";
 import MobileStickyBar from "@/components/common/MobileStickyBar";
 import DesktopCarActions from "@/components/sections/DesktopCarActions";
 import { CONDITION_LABELS, FUEL_LABELS, type Car } from "@/types/cars";
@@ -127,22 +127,7 @@ function PhotoSection({ id, title, images, altText }: PhotoSectionProps) {
       <h2 id={`${id}-heading`} className={SECTION_HEADING_CLASS}>
         {title}
       </h2>
-      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        {images.map((src, index) => (
-          <li
-            key={src}
-            className="relative aspect-[4/3] overflow-hidden bg-primary"
-          >
-            <Image
-              src={src}
-              alt={`${altText} - foto ${title.toLowerCase()} ke-${index + 1}`}
-              fill
-              sizes="(max-width: 640px) 50vw, 25vw"
-              className="object-cover"
-            />
-          </li>
-        ))}
-      </ul>
+      <PhotoGrid images={images} altText={altText} label={title} />
     </section>
   );
 }
@@ -159,18 +144,16 @@ function ChecklistSection({ id, title, items }: ChecklistSectionProps) {
       <h2 id={`${id}-heading`} className={SECTION_HEADING_CLASS}>
         {title}
       </h2>
-      <ul className="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
+      <ul className="grid grid-cols-1 gap-x-6 gap-y-2 pl-6 sm:grid-cols-2">
         {items.map((item) => (
           <li
             key={item}
-            className="flex items-center gap-3 border-b border-line py-2 text-base text-ink"
+            className="flex items-center gap-3 py-1.5 text-base text-ink"
           >
             <span
               aria-hidden="true"
-              className="flex h-5 w-5 shrink-0 items-center justify-center bg-accent text-xs font-bold text-secondary"
-            >
-              ✓
-            </span>
+              className="h-1.5 w-1.5 shrink-0 rounded-full bg-secondary"
+            />
             {item}
           </li>
         ))}
@@ -298,10 +281,7 @@ export default async function CarDetailPage({ params }: CarDetailPageProps) {
                 <h1 className="text-2xl font-bold uppercase leading-tight text-secondary sm:text-3xl">
                   {carTitle}
                 </h1>
-                {car.city && (
-                  <p className="text-sm text-muted">
-                  </p>
-                )}
+                {car.city && <p className="text-sm text-muted"></p>}
               </header>
 
               <section

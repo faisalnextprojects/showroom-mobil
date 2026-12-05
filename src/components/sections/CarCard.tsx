@@ -17,6 +17,8 @@ interface CarCardProps {
 const PLACEHOLDER_IMAGE =
   "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 100 100'%3E%3Crect width='100%25' height='100%25' fill='%23f4f4f4'/%3E%3C/svg%3E";
 
+const COMPACT_IMAGE_SIZES = "(max-width: 640px) 144px, 240px";
+
 const SHIMMER =
   "relative overflow-hidden before:absolute before:inset-0 before:-translate-x-full before:animate-[shimmer_2s_infinite] before:bg-gradient-to-r before:from-transparent before:via-primary/70 before:to-transparent";
 
@@ -25,12 +27,6 @@ const CARD_BASE =
 
 const DESCRIPTION_ROW = "h-8 sm:h-9";
 
-/**
- * Clip-path lingkaran bergerigi (seal/starburst).
- * TEETH   : jumlah gerigi
- * OUTER   : radius ujung gerigi (%)
- * INNER   : radius lekukan gerigi (%)
- */
 const SCALLOP_CLIP = (() => {
   const TEETH = 18;
   const OUTER = 50;
@@ -55,7 +51,6 @@ const CARD_STYLES = {
       "min-w-0 truncate py-0.5 text-sm font-normal uppercase italic leading-tight text-secondary sm:text-base",
     priceBlock: "flex shrink-0 flex-col items-end gap-0.5",
     priceRow: "flex flex-row-reverse items-center gap-1.5 sm:flex-row",
-    // padding sama di semua sisi (simetris)
     price: "p-1.5 text-sm sm:p-2 sm:text-base",
     strike: "text-[11px]",
     badge: "h-8 w-8 text-[10px] sm:h-9 sm:w-9 sm:text-xs",
@@ -82,7 +77,6 @@ const CARD_STYLES = {
       "flex flex-col items-start gap-0.5 min-[1800px]:shrink-0 min-[1800px]:items-end",
     priceRow:
       "flex flex-row-reverse flex-wrap items-center gap-1 sm:flex-row min-[1800px]:gap-1.5",
-    // padding sama di semua sisi (simetris)
     price: "p-1.5 text-xs sm:text-sm min-[1800px]:p-2 min-[1800px]:text-base",
     strike: "text-[10px] sm:text-[11px]",
     badge:
@@ -240,10 +234,6 @@ function BookedOverlay({ textClassName }: { textClassName: string }) {
   );
 }
 
-/**
- * Badge diskon: lingkaran bergerigi, teks tepat di tengah.
- * Ukuran diatur lewat className (h-* w-* text-*).
- */
 function DiscountBadge({
   percentage,
   className,
@@ -337,16 +327,12 @@ export default function CarCard({ car, variant = "default" }: CarCardProps) {
               src={imageSrc}
               alt={title}
               fill
-              loading="lazy"
-              decoding="async"
-              quality={60}
-              sizes="(max-width: 640px) 144px, 240px"
+              sizes={COMPACT_IMAGE_SIZES}
               className={imageClassName}
               unoptimized={isDataImage}
             />
           </figure>
 
-          {/* Di luar figure agar bisa keluar dari tepi gambar (efek ribbon) */}
           {car.condition && showPromotions && (
             <CarBadge condition={car.condition} size="compact" />
           )}
@@ -382,16 +368,12 @@ export default function CarCard({ car, variant = "default" }: CarCardProps) {
             src={imageSrc}
             alt={title}
             fill
-            loading="lazy"
-            decoding="async"
-            quality={80}
             sizes={styles.imageSizes}
             className={imageClassName}
             unoptimized={isDataImage}
           />
         </figure>
 
-        {/* Di luar figure agar bisa keluar dari tepi gambar (efek ribbon) */}
         {car.condition && showPromotions && (
           <CarBadge condition={car.condition} />
         )}
