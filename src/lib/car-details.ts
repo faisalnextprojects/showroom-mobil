@@ -205,8 +205,26 @@ export const FEATURE_SUGGESTIONS = [
   "Velg Alloy",
 ];
 
+export const DOCUMENT_SUGGESTIONS = [
+  "STNK",
+  "BPKB",
+  "Faktur Pembelian",
+  "Kwitansi Jual Beli",
+  "Form A",
+  "Surat Cek Fisik",
+  "KIR",
+  "Pajak Hidup",
+  "KTP Asli Pemilik",
+  "Buku Servis",
+  "Buku Manual",
+  "Kunci Cadangan",
+  "Kartu Garansi",
+];
+
 export const MAX_FEATURES = 40;
 export const MAX_FEATURE_LENGTH = 40;
+export const MAX_DOCUMENTS = 20;
+export const MAX_DOCUMENT_LENGTH = 40;
 
 export function findPlate(code?: string | null) {
   if (!code) return undefined;
@@ -232,14 +250,19 @@ export function formatEngine(cc?: number | null) {
   return cc ? `${cc.toLocaleString("id-ID")} cc` : null;
 }
 
-export function normalizeFeature(value: string) {
-  return value.replace(/\s+/g, " ").trim().slice(0, MAX_FEATURE_LENGTH);
+export function normalizeTag(value: string, maxLength: number) {
+  return value.replace(/\s+/g, " ").trim().slice(0, maxLength);
 }
 
-export function hasFeature(features: string[], value: string) {
+export function hasTag(tags: string[], value: string) {
   const key = value.toLowerCase();
-  return features.some((feature) => feature.toLowerCase() === key);
+  return tags.some((tag) => tag.toLowerCase() === key);
 }
+
+export const normalizeFeature = (value: string) =>
+  normalizeTag(value, MAX_FEATURE_LENGTH);
+
+export const hasFeature = hasTag;
 
 export function toOptionalInt(value: FormDataEntryValue | null, min = 1) {
   if (value === null || value === "") return null;

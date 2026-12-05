@@ -10,6 +10,15 @@ import type {
   CarStatus,
 } from "@/types/cars";
 import type { Database } from "@/types/database";
+import {
+  DEALER_OWNER_COUNT,
+  MAX_DOCUMENTS,
+  MAX_DOCUMENT_LENGTH,
+  MAX_FEATURES,
+  MAX_FEATURE_LENGTH,
+  hasTag,
+  normalizeTag,
+} from "@/lib/car-details";
 
 interface CarDetailColumns {
   owner_count?: number | null;
@@ -18,14 +27,16 @@ interface CarDetailColumns {
   seats?: number | null;
   engine_cc?: number | null;
   features?: string[] | null;
+  documents?: string[] | null;
 }
 
 type CarRow = Database["public"]["Tables"]["cars"]["Row"];
 type CarInsert = Database["public"]["Tables"]["cars"]["Insert"];
 type CarUpdate = Database["public"]["Tables"]["cars"]["Update"];
 
-const MAX_FEATURES = 40;
-const MAX_FEATURE_LENGTH = 40;
+const MAX_OWNER_COUNT = 4;
+const MAX_SEATS = 60;
+const MAX_ENGINE_CC = 20000;
 const MAX_CITY_LENGTH = 60;
 
 const getAnonSupabase = () =>
@@ -58,22 +69,26 @@ export interface CreateCarInput extends CarDetailColumns {
 
 export type UpdateCarInput = Partial<CreateCarInput>;
 
-function toPositiveInt(value: number | null | undefined, max: number) {
+function toBoundedInt(
+  value: number | null | undefined,
+  min: number,
+  max: number,
+) {
   if (typeof value !== "number" || !Number.isFinite(value)) return null;
   const rounded = Math.round(value);
-  return rounded > 0 && rounded <= max ? rounded : null;
+  return rounded >= min && rounded <= max ? rounded : null;
 }
 
 function toOwnerCount(value: number | null | undefined) {
-  return toPositiveInt(value, 4);
+  return toBoundedInt(value, DEALER_OWNER_COUNT, MAX_OWNER_COUNT);
 }
 
 function toSeats(value: number | null | undefined) {
-  return toPositiveInt(value, 60);
+  return toBoundedInt(value, 1, MAX_SEATS);
 }
 
 function toEngineCc(value: number | null | undefined) {
-  return toPositiveInt(value, 20000);
+  return toBoundedInt(value, 1, MAX_ENGINE_CC);
 }
 
 function toPlateCode(value: string | null | undefined) {
@@ -86,29 +101,31 @@ function toCity(value: string | null | undefined) {
   return city || null;
 }
 
-function toFeatures(value: string[] | null | undefined) {
-  const seen = new Set<string>();
+function toTags(
+  value: string[] | null | undefined,
+  maxItems: number,
+  maxLength: number,
+) {
   const result: string[] = [];
 
   for (const item of value ?? []) {
     if (typeof item !== "string") continue;
 
-    const feature = item
-      .replace(/\s+/g, " ")
-      .trim()
-      .slice(0, MAX_FEATURE_LENGTH);
-    const key = feature.toLowerCase();
+    const tag = normalizeTag(item, maxLength);
+    if (!tag || hasTag(result, tag)) continue;
 
-    if (!feature || seen.has(key)) continue;
-
-    seen.add(key);
-    result.push(feature);
-
-    if (result.length >= MAX_FEATURES) break;
+    result.push(tag);
+    if (result.length >= maxItems) break;
   }
 
   return result;
 }
+
+const toFeatures = (value: string[] | null | undefined) =>
+  toTags(value, MAX_FEATURES, MAX_FEATURE_LENGTH);
+
+const toDocuments = (value: string[] | null | undefined) =>
+  toTags(value, MAX_DOCUMENTS, MAX_DOCUMENT_LENGTH);
 
 function revalidateCarPages(slugs: (string | null | undefined)[] = []) {
   updateTag("cars");
@@ -142,6 +159,7 @@ export async function createCar(data: CreateCarInput): Promise<void> {
     seats: toSeats(data.seats),
     engine_cc: toEngineCc(data.engine_cc),
     features: toFeatures(data.features),
+    documents: toDocuments(data.documents),
     price: data.price,
     discount_price: data.discount_price ?? null,
     description: data.description ?? null,
@@ -192,6 +210,9 @@ export async function updateCar(
     }),
     ...(data.features !== undefined && {
       features: toFeatures(data.features),
+    }),
+    ...(data.documents !== undefined && {
+      documents: toDocuments(data.documents),
     }),
     ...(data.price !== undefined && { price: data.price }),
     ...(data.discount_price !== undefined && {

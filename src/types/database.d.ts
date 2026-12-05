@@ -38,6 +38,7 @@ export interface Database {
           interior_images: string[] | null;
           description: string | null;
           features: string[] | null;
+          documents: string[];
           status: CarStatus;
           views: number;
           created_at: string;
@@ -68,6 +69,7 @@ export interface Database {
           interior_images?: string[] | null;
           description?: string | null;
           features?: string[] | null;
+          documents?: string[];
           status?: CarStatus;
           views?: number;
           created_at?: string;
@@ -98,6 +100,7 @@ export interface Database {
           interior_images?: string[] | null;
           description?: string | null;
           features?: string[] | null;
+          documents?: string[];
           status?: CarStatus;
           views?: number;
           created_at?: string;

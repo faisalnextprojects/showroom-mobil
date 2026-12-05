@@ -33,9 +33,10 @@ interface PhotoSectionProps {
   altText: string;
 }
 
-interface FeatureSectionProps {
+interface ChecklistSectionProps {
   id: string;
-  features: string[];
+  title: string;
+  items: string[];
 }
 
 const UUID_REGEX =
@@ -146,8 +147,8 @@ function PhotoSection({ id, title, images, altText }: PhotoSectionProps) {
   );
 }
 
-function FeatureSection({ id, features }: FeatureSectionProps) {
-  if (features.length === 0) return null;
+function ChecklistSection({ id, title, items }: ChecklistSectionProps) {
+  if (items.length === 0) return null;
 
   return (
     <section
@@ -156,12 +157,12 @@ function FeatureSection({ id, features }: FeatureSectionProps) {
       className="scroll-mt-32 space-y-4"
     >
       <h2 id={`${id}-heading`} className={SECTION_HEADING_CLASS}>
-        Fitur
+        {title}
       </h2>
       <ul className="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
-        {features.map((feature) => (
+        {items.map((item) => (
           <li
-            key={feature}
+            key={item}
             className="flex items-center gap-3 border-b border-line py-2 text-base text-ink"
           >
             <span
@@ -170,7 +171,7 @@ function FeatureSection({ id, features }: FeatureSectionProps) {
             >
               ✓
             </span>
-            {feature}
+            {item}
           </li>
         ))}
       </ul>
@@ -258,8 +259,10 @@ export default async function CarDetailPage({ params }: CarDetailPageProps) {
   const exteriorImages = car.exterior_images ?? [];
   const interiorImages = car.interior_images ?? [];
   const features = car.features ?? [];
+  const documents = car.documents ?? [];
 
   const sectionLinks: DetailSectionLink[] = [
+    ...(documents.length > 0 ? [{ id: "dokumen", label: "Dokumen" }] : []),
     { id: "deskripsi", label: "Deskripsi" },
     ...(features.length > 0 ? [{ id: "fitur", label: "Fitur" }] : []),
     ...(exteriorImages.length > 0
@@ -361,6 +364,8 @@ export default async function CarDetailPage({ params }: CarDetailPageProps) {
           </div>
 
           <div className="space-y-12 lg:col-span-6">
+            <ChecklistSection id="dokumen" title="Dokumen" items={documents} />
+
             <section
               id="deskripsi"
               aria-labelledby="deskripsi-heading"
@@ -375,7 +380,7 @@ export default async function CarDetailPage({ params }: CarDetailPageProps) {
               </p>
             </section>
 
-            <FeatureSection id="fitur" features={features} />
+            <ChecklistSection id="fitur" title="Fitur" items={features} />
 
             <PhotoSection
               id="eksterior"

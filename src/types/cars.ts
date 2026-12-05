@@ -7,7 +7,7 @@ export type FuelType = "Petrol" | "Diesel" | "Hybrid" | "Electric";
 
 export type CarStatus = "available" | "booked" | "sold" | "reserved";
 
-export type OwnerCount = 1 | 2 | 3 | 4;
+export type OwnerCount = 0 | 1 | 2 | 3 | 4;
 
 export const CONDITION_OPTIONS: ConditionType[] = ["New", "Used", "Exclusive"];
 
@@ -62,6 +62,7 @@ export interface Car {
   interior_images?: string[] | null;
   description?: string | null;
   features?: string[] | null;
+  documents?: string[] | null;
   status: CarStatus;
   views: number;
   created_at: string;

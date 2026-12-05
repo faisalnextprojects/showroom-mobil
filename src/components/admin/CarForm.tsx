@@ -20,14 +20,17 @@ import { BRANDS } from "@/lib/constants/brands";
 import {
   CITY_SUGGESTIONS,
   DEALER_OWNER_COUNT,
+  DOCUMENT_SUGGESTIONS,
   FEATURE_SUGGESTIONS,
+  MAX_DOCUMENTS,
+  MAX_DOCUMENT_LENGTH,
   MAX_FEATURES,
   MAX_FEATURE_LENGTH,
   OWNER_OPTIONS,
   PLATE_GROUPS,
   SEAT_OPTIONS,
-  hasFeature,
-  normalizeFeature,
+  hasTag,
+  normalizeTag,
   toOptionalInt,
   toOptionalText,
 } from "@/lib/car-details";
@@ -92,6 +95,15 @@ const generateSlug = (text: string) =>
 
 const getErrorMessage = (error: unknown, fallback: string) =>
   error instanceof Error ? error.message : fallback;
+
+const capitalize = (text: string) =>
+  text.charAt(0).toUpperCase() + text.slice(1);
+
+const addTag = (tags: string[], value: string, maxItems: number) =>
+  hasTag(tags, value) || tags.length >= maxItems ? tags : [...tags, value];
+
+const removeAt = (tags: string[], index: number) =>
+  tags.filter((_, i) => i !== index);
 
 const getInitialImages = (car?: Car | null) => {
   if (car?.images && car.images.length > 0) return car.images;
@@ -212,38 +224,58 @@ function ImageUploader({
   );
 }
 
-interface FeatureInputProps {
-  features: string[];
+interface TagInputProps {
+  id: string;
+  itemName: string;
+  placeholder: string;
+  suggestions: readonly string[];
+  items: string[];
+  maxItems: number;
+  maxLength: number;
   onAdd: (value: string) => void;
   onRemove: (index: number) => void;
 }
 
-function FeatureInput({ features, onAdd, onRemove }: FeatureInputProps) {
+function TagInput({
+  id,
+  itemName,
+  placeholder,
+  suggestions,
+  items,
+  maxItems,
+  maxLength,
+  onAdd,
+  onRemove,
+}: TagInputProps) {
   const [draft, setDraft] = useState("");
   const [hint, setHint] = useState("");
 
-  const isFull = features.length >= MAX_FEATURES;
-  const suggestions = FEATURE_SUGGESTIONS.filter(
-    (item) => !hasFeature(features, item),
-  ).slice(0, SUGGESTION_LIMIT);
+  const inputId = `${id}-input`;
+  const listId = `${id}-suggestions`;
+  const hintId = `${id}-hint`;
+
+  const isFull = items.length >= maxItems;
+  const quickSuggestions = suggestions
+    .filter((suggestion) => !hasTag(items, suggestion))
+    .slice(0, SUGGESTION_LIMIT);
 
   const submitDraft = (value = draft) => {
-    const feature = normalizeFeature(value);
+    const item = normalizeTag(value, maxLength);
 
-    if (!feature) {
-      setHint("Ketik nama fitur terlebih dahulu.");
+    if (!item) {
+      setHint(`Ketik nama ${itemName} terlebih dahulu.`);
       return;
     }
     if (isFull) {
-      setHint(`Maksimal ${MAX_FEATURES} fitur.`);
+      setHint(`Maksimal ${maxItems} ${itemName}.`);
       return;
     }
-    if (hasFeature(features, feature)) {
-      setHint(`"${feature}" sudah ada di daftar.`);
+    if (hasTag(items, item)) {
+      setHint(`"${item}" sudah ada di daftar.`);
       return;
     }
 
-    onAdd(feature);
+    onAdd(item);
     setDraft("");
     setHint("");
   };
@@ -258,24 +290,24 @@ function FeatureInput({ features, onAdd, onRemove }: FeatureInputProps) {
   return (
     <div className="space-y-4">
       <div>
-        <label htmlFor="feature-input" className={LABEL_CLASS}>
-          Tambah Fitur
+        <label htmlFor={inputId} className={LABEL_CLASS}>
+          Tambah {capitalize(itemName)}
         </label>
         <div className="flex gap-2">
           <input
-            id="feature-input"
+            id={inputId}
             type="text"
             value={draft}
-            list="feature-suggestions"
-            maxLength={MAX_FEATURE_LENGTH}
+            list={listId}
+            maxLength={maxLength}
             disabled={isFull}
             onChange={(e) => {
               setDraft(e.target.value);
               setHint("");
             }}
             onKeyDown={handleKeyDown}
-            placeholder="Contoh: AC, Sunroof, Kamera Mundur"
-            aria-describedby="feature-hint"
+            placeholder={placeholder}
+            aria-describedby={hintId}
             className={INPUT_CLASS}
           />
           <button
@@ -290,26 +322,29 @@ function FeatureInput({ features, onAdd, onRemove }: FeatureInputProps) {
             Tambah
           </button>
         </div>
-        <datalist id="feature-suggestions">
-          {FEATURE_SUGGESTIONS.map((item) => (
-            <option key={item} value={item} />
+        <datalist id={listId}>
+          {suggestions.map((suggestion) => (
+            <option key={suggestion} value={suggestion} />
           ))}
         </datalist>
-        <p id="feature-hint" className="mt-1.5 text-[11px] text-muted">
+        <p id={hintId} className="mt-1.5 text-[11px] text-muted">
           {hint ||
-            `Tekan Enter atau klik Tambah. ${features.length}/${MAX_FEATURES} fitur.`}
+            `Tekan Enter atau klik Tambah. ${items.length}/${maxItems} ${itemName}.`}
         </p>
       </div>
 
-      {features.length > 0 ? (
-        <ul aria-label="Fitur terpilih" className="flex flex-wrap gap-2">
-          {features.map((feature, index) => (
-            <li key={feature} className={CHIP_CLASS}>
-              <span>{feature}</span>
+      {items.length > 0 ? (
+        <ul
+          aria-label={`${capitalize(itemName)} terpilih`}
+          className="flex flex-wrap gap-2"
+        >
+          {items.map((item, index) => (
+            <li key={item} className={CHIP_CLASS}>
+              <span>{item}</span>
               <button
                 type="button"
                 onClick={() => onRemove(index)}
-                aria-label={`Hapus fitur ${feature}`}
+                aria-label={`Hapus ${itemName} ${item}`}
                 className="cursor-pointer text-muted transition-colors hover:text-second"
               >
                 ×
@@ -319,24 +354,24 @@ function FeatureInput({ features, onAdd, onRemove }: FeatureInputProps) {
         </ul>
       ) : (
         <p className="rounded-md border border-dashed border-line bg-surface py-4 text-center text-xs text-muted">
-          Belum ada fitur yang ditambahkan.
+          Belum ada {itemName} yang ditambahkan.
         </p>
       )}
 
-      {suggestions.length > 0 && !isFull && (
+      {quickSuggestions.length > 0 && !isFull && (
         <div>
           <p className="mb-2 text-[11px] font-semibold text-muted">
             Saran cepat
           </p>
           <ul className="flex flex-wrap gap-1.5">
-            {suggestions.map((item) => (
-              <li key={item}>
+            {quickSuggestions.map((suggestion) => (
+              <li key={suggestion}>
                 <button
                   type="button"
-                  onClick={() => submitDraft(item)}
+                  onClick={() => submitDraft(suggestion)}
                   className="cursor-pointer rounded-md border border-dashed border-line bg-primary px-2.5 py-1 text-xs font-semibold text-muted transition-colors hover:border-secondary hover:text-neutral-900"
                 >
-                  + {item}
+                  + {suggestion}
                 </button>
               </li>
             ))}
@@ -384,6 +419,9 @@ export default function CarForm({ initialData }: CarFormProps) {
 
   const [features, setFeatures] = useState<string[]>(
     initialData?.features || [],
+  );
+  const [documents, setDocuments] = useState<string[]>(
+    initialData?.documents || [],
   );
 
   const imageState: Record<
@@ -448,17 +486,17 @@ export default function CarForm({ initialData }: CarFormProps) {
     setDiscountPercentValue(calculatePercent(priceValue, discountPriceValue));
   };
 
-  const handleAddFeature = (value: string) => {
-    setFeatures((prev) =>
-      hasFeature(prev, value) || prev.length >= MAX_FEATURES
-        ? prev
-        : [...prev, value],
-    );
-  };
+  const handleAddFeature = (value: string) =>
+    setFeatures((prev) => addTag(prev, value, MAX_FEATURES));
 
-  const handleRemoveFeature = (index: number) => {
-    setFeatures((prev) => prev.filter((_, i) => i !== index));
-  };
+  const handleRemoveFeature = (index: number) =>
+    setFeatures((prev) => removeAt(prev, index));
+
+  const handleAddDocument = (value: string) =>
+    setDocuments((prev) => addTag(prev, value, MAX_DOCUMENTS));
+
+  const handleRemoveDocument = (index: number) =>
+    setDocuments((prev) => removeAt(prev, index));
 
   const uploadFile = async (file: File) => {
     const extension = file.name.split(".").pop();
@@ -556,6 +594,7 @@ export default function CarForm({ initialData }: CarFormProps) {
       seats: toOptionalInt(formData.get("seats")),
       engine_cc: toOptionalInt(formData.get("engine_cc")),
       features,
+      documents,
       description: (formData.get("description") as string) || "",
       status: (formData.get("status") as CarStatus) || "available",
       images,
@@ -849,11 +888,34 @@ export default function CarForm({ initialData }: CarFormProps) {
         </FormSection>
 
         <FormSection
+          title="Kelengkapan Dokumen"
+          description="Ketik dokumen lalu klik Tambah, misalnya STNK, BPKB, atau Faktur."
+        >
+          <TagInput
+            id="document"
+            itemName="dokumen"
+            placeholder="Contoh: STNK, BPKB, KIR"
+            suggestions={DOCUMENT_SUGGESTIONS}
+            items={documents}
+            maxItems={MAX_DOCUMENTS}
+            maxLength={MAX_DOCUMENT_LENGTH}
+            onAdd={handleAddDocument}
+            onRemove={handleRemoveDocument}
+          />
+        </FormSection>
+
+        <FormSection
           title="Fitur Unggulan"
           description="Ketik fitur lalu klik Tambah, misalnya AC, Sunroof, atau Kamera Mundur."
         >
-          <FeatureInput
-            features={features}
+          <TagInput
+            id="feature"
+            itemName="fitur"
+            placeholder="Contoh: AC, Sunroof, Kamera Mundur"
+            suggestions={FEATURE_SUGGESTIONS}
+            items={features}
+            maxItems={MAX_FEATURES}
+            maxLength={MAX_FEATURE_LENGTH}
             onAdd={handleAddFeature}
             onRemove={handleRemoveFeature}
           />
