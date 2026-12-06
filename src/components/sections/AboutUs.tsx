@@ -37,7 +37,7 @@ export default function AboutUs() {
     >
       <div className="mx-auto w-full max-w-[1400px] xl:px-12">
         <div className="relative [container-type:inline-size] xl:aspect-[1328/770]">
-          <article className="relative z-20 px-4 pt-12 text-[15px] sm:px-8 sm:pt-16 lg:px-12 xl:absolute xl:left-0 xl:top-[10%] xl:w-[52.6%] xl:p-0 xl:text-[1.303cqw]">
+          <article className="relative z-20 px-12 pt-12 text-[15px] sm:px-[4.5rem] sm:pt-16 lg:px-28 xl:absolute xl:left-0 xl:top-[10%] xl:w-[52.6%] xl:p-0 xl:text-[1.303cqw]">
             <header>
               <h2
                 id="about-us-title"
@@ -57,8 +57,11 @@ export default function AboutUs() {
               Warunggunung, Lebak. Kami menyediakan beragam pilihan unit siap
               pakai dari berbagai merek. Setiap unit yang masuk sudah dicek
               kondisinya secara menyeluruh, mulai dari mesin, kelistrikan,
-              hingga kelengkapan surat-surat yang terjamin aman. Di ZN Autocar Anda juga bisa melakukan test drive unit yang Anda pilih dengan menghubungi kontak kami, atau
-              Anda bisa melakukan penjadwalan test drive melalui kanal website kami untuk memastikan keberadaan stok unit sebelum anda mendatangi showroom.
+              hingga kelengkapan surat-surat yang terjamin aman. Di ZN Autocar
+              Anda juga bisa melakukan test drive unit yang Anda pilih dengan
+              menghubungi kontak kami, atau Anda bisa melakukan penjadwalan test
+              drive melalui kanal website kami untuk memastikan keberadaan stok
+              unit sebelum anda mendatangi showroom.
             </p>
 
             <Link
