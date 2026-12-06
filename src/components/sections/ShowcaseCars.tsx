@@ -144,7 +144,7 @@ export default async function ShowcaseCars() {
             </h2>
             <div aria-hidden="true" className="mb-6 mt-4 h-1 w-40 bg-accent" />
 
-            <div className="space-y-4 text-base leading-relaxed">
+            <div className="space-y-4 text-base leading-relaxed text-justify">
               <p>
                 Kendaraan yang paling banyak dicari, berdasarkan jumlah mobil
                 yang tersedia, berasal dari merk {formatList(popularBrandNames)}
