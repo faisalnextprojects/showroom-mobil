@@ -6,7 +6,7 @@ import BrandLogo from "./BrandLogo";
 
 const SHOWCASE_LIMIT = 4;
 const POPULAR_BRANDS_LIMIT = 8;
-const SHOWROOM_NAME = "AutoHigh";
+const SHOWROOM_NAME = "ZN AutoCar";
 
 const BRAND_LOGO_DIR = "/assets/images/brands";
 const BRAND_LOGO_EXT = "png";
@@ -120,7 +120,7 @@ export default async function ShowcaseCars() {
   return (
     <section
       aria-labelledby="showcase-cars-heading"
-      className="bg-surface py-16 sm:py-10"
+      className="bg-surface py-2 sm:py-10"
     >
       <div className="mx-auto w-full max-w-[1400px] px-4 sm:px-8 lg:px-12">
         <div className="grid bg-primary shadow-sm lg:grid-cols-2">
@@ -146,25 +146,26 @@ export default async function ShowcaseCars() {
 
             <div className="space-y-4 text-base leading-relaxed">
               <p>
-                Kendaraan yang paling banyak kami tawarkan, berdasarkan jumlah
-                mobil yang tersedia, berasal dari merk{" "}
-                {formatList(popularBrandNames)}, dan masih banyak lagi.
+                Kendaraan yang paling banyak dicari, berdasarkan jumlah mobil
+                yang tersedia, berasal dari merk {formatList(popularBrandNames)}
+                , dan masih banyak lagi.
               </p>
               <p>
                 Jika Anda belum pernah membeli mobil, memulai dari merk dan
                 model yang populer bisa menjadi langkah yang aman untuk
                 pembelian pertama. Setidaknya, Anda bisa mempercayakan{" "}
-                {SHOWROOM_NAME} untuk menjualkan mobil pertama Anda, dan
-                idealnya menjualnya dengan cepat jika suatu saat Anda ingin
-                berganti ke mobil lain.
+                {SHOWROOM_NAME} untuk membantu menemukan mobil pertama Anda, dan
+                jika anda sedang ingin menjual mobil silahkan daftarkan
+                penayangan iklan mobil Anda dikanal website kami atau datang
+                langsung ke Showroom.
               </p>
             </div>
 
             <Link
-              href={INVENTORY_PATH}
+              href="http://localhost:3000/masuk?next=%2Fjual-mobil"
               className="mt-8 inline-block self-start bg-accent px-6 py-4 text-sm font-extrabold uppercase italic tracking-wider text-secondary transition-colors hover:bg-accent-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
-              Lihat semua mobil
+              Iklankan Mobil Anda
             </Link>
           </div>
         </div>

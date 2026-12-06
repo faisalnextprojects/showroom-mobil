@@ -105,10 +105,17 @@ export default function Footer() {
               id="newsletter-heading"
               className="text-lg font-extrabold uppercase tracking-wide sm:text-xl"
             >
-              SIGN UP FOR OUR NEWSLETTER
+              DAFTAR UNTUK{" "}
+              <Link
+                href="http://localhost:3000/masuk?next=%2Fjual-mobil"
+                className="text-accent-dark underline"
+              >
+                MENJUAL
+              </Link>{" "}
+              MOBIL
             </h2>
             <p className="mt-0.5 text-sm font-medium">
-              And get Exclusive Deals, Inventory Updates, and News
+              Komisi dan harga sesuai dengan kesepakatan bersama.
             </p>
           </header>
 
@@ -127,14 +134,14 @@ export default function Footer() {
               autoComplete="email"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
-              placeholder="ENTER E-MAIL"
+              placeholder="kritik & saran"
               className="h-11 w-full min-w-0 border border-neutral-400 bg-white px-4 text-center text-xs font-bold uppercase tracking-wider text-neutral-700 placeholder:text-neutral-500 focus:border-[#004684] focus:outline-none sm:h-12 sm:flex-1 sm:border-r-0"
             />
             <button
               type="submit"
               className="h-11 w-full cursor-pointer bg-[#EBC634] px-10 text-xs font-extrabold uppercase tracking-wider text-[#004684] transition-colors duration-200 hover:bg-[#dfb820] focus:outline-none focus:ring-2 focus:ring-[#004684] focus:ring-offset-2 focus:ring-offset-white sm:h-12 sm:w-auto sm:shrink-0"
             >
-              SUBSCRIBE
+              EMAIL
             </button>
           </form>
         </section>
@@ -155,9 +162,16 @@ export default function Footer() {
             <div className="h-10 w-px bg-neutral-300" aria-hidden="true" />
 
             <p className="text-xs font-extrabold uppercase leading-snug tracking-wide sm:text-sm">
-              THE NATION&apos;S #1
+              <a
+                href="https://share.google/da44dfG4F1XEyUFjj"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="transition-colors hover:text-accent-dark hover:underline"
+              >
+                Warunggunung, Kabupaten Lebak
+              </a>
               <br />
-              CLASSIC CAR DEALER
+              Banten 42352
             </p>
           </div>
 
@@ -187,8 +201,8 @@ export default function Footer() {
 
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-neutral-300 pt-6 text-xs font-bold uppercase tracking-wide">
           <p>
-            COPYRIGHT &copy; {new Date().getFullYear()} ZN AUTOCAR. ALL
-            RIGHTS RESERVED.
+            COPYRIGHT &copy; {new Date().getFullYear()} ZN AUTOCAR. ALL RIGHTS
+            RESERVED.
           </p>
           <Link
             href="/disclaimer"

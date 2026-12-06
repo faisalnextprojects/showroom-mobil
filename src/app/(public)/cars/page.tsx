@@ -3,6 +3,8 @@ import InventoryFilter from "@/components/sections/InventoryFilter";
 import FeaturedCars from "@/components/sections/FeaturedCars";
 import ShowcaseCars from "@/components/sections/ShowcaseCars";
 import HeroVideo from "@/components/sections/HeroVideo";
+import AboutUs from "@/components/sections/AboutUs";
+import Faq from "@/components/sections/Faq";
 
 const INVENTORY_PATH = "/cars/inventor";
 
@@ -58,6 +60,11 @@ export default async function CarsHomePage({
 
       {/* Pilihan unit acak dari seluruh mobil yang ada */}
       <ShowcaseCars />
+
+      {/* Tentang dealer: foto showroom, mobil unit, dan lantai (images/bg) */}
+      <AboutUs />
+
+      <Faq />
     </main>
   );
 }
