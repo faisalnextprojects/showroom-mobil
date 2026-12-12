@@ -14,7 +14,6 @@ type Mode = "login" | "register";
 
 interface AuthFormProps {
   initialMode: Mode;
-  /** Tujuan setelah berhasil masuk (sudah disanitasi di server), null = default sesuai role. */
   redirectTo: string | null;
 }
 
@@ -82,7 +81,6 @@ function TextField({
 export default function AuthForm({ initialMode, redirectTo }: AuthFormProps) {
   const router = useRouter();
 
-  const [mode, setMode] = useState<Mode>(initialMode);
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
@@ -92,10 +90,8 @@ export default function AuthForm({ initialMode, redirectTo }: AuthFormProps) {
   const [notice, setNotice] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
-  const isRegister = mode === "register";
+  const isRegister = initialMode === "register";
 
-  // Prefetch halaman tujuan selagi user mengisi form, supaya pindah halaman
-  // setelah login terasa instan.
   useEffect(() => {
     const targets = redirectTo
       ? [redirectTo]
@@ -104,17 +100,9 @@ export default function AuthForm({ initialMode, redirectTo }: AuthFormProps) {
     new Set(targets).forEach((target) => router.prefetch(target));
   }, [redirectTo, router]);
 
-  const switchMode = (next: Mode) => {
-    setMode(next);
-    setErrorMsg(null);
-    setNotice(null);
-    setShowPassword(false);
-  };
-
   const goAfterAuth = async (userId: string) => {
     let target: string | null = redirectTo;
 
-    // Role hanya dicari kalau tidak ada tujuan khusus.
     if (!target) {
       const supabase = createClient();
 
@@ -131,7 +119,6 @@ export default function AuthForm({ initialMode, redirectTo }: AuthFormProps) {
     router.refresh();
   };
 
-  /** Mengembalikan true jika sedang berpindah halaman. */
   const handleLogin = async (): Promise<boolean> => {
     const supabase = createClient();
 
@@ -148,7 +135,6 @@ export default function AuthForm({ initialMode, redirectTo }: AuthFormProps) {
     return true;
   };
 
-  /** Mengembalikan true jika sedang berpindah halaman. */
   const handleRegister = async (): Promise<boolean> => {
     const name = fullName.replace(/\s+/g, " ").trim();
     const normalizedPhone = normalizePhone(phone);
@@ -174,14 +160,11 @@ export default function AuthForm({ initialMode, redirectTo }: AuthFormProps) {
 
     if (error) throw new Error(translateAuthError(error.message));
 
-    // Email sudah terdaftar: Supabase mengembalikan user tanpa identities.
     if (data.user && data.user.identities?.length === 0) {
       throw new Error("Email sudah terdaftar. Silakan masuk.");
     }
 
-    // Konfirmasi email aktif: belum ada sesi, minta user cek email.
     if (!data.session || !data.user) {
-      setMode("login");
       setPassword("");
       setShowPassword(false);
       setNotice(
@@ -207,8 +190,6 @@ export default function AuthForm({ initialMode, redirectTo }: AuthFormProps) {
     } catch (err: unknown) {
       setErrorMsg(err instanceof Error ? err.message : "Terjadi kesalahan.");
     } finally {
-      // Saat berpindah halaman, tombol tetap "Memproses..." sampai halaman
-      // berganti, jadi tidak terlihat seperti macet.
       if (!isNavigating) setIsLoading(false);
     }
   };
@@ -254,7 +235,7 @@ export default function AuthForm({ initialMode, redirectTo }: AuthFormProps) {
           <p className="mt-2 text-sm text-neutral-500">
             {isRegister
               ? "Buat akun untuk menjual mobil."
-              : "Masuk untuk mengajukan penjualan mobil."}
+              : "Masuk sebagai admin atau penjual."}
           </p>
         </div>
 
@@ -361,16 +342,17 @@ export default function AuthForm({ initialMode, redirectTo }: AuthFormProps) {
           </button>
         </form>
 
-        <p className="mt-8 text-center text-sm text-neutral-500">
-          {isRegister ? "Sudah punya akun?" : "Belum punya akun?"}{" "}
-          <button
-            type="button"
-            onClick={() => switchMode(isRegister ? "login" : "register")}
-            className="cursor-pointer font-bold text-neutral-900 underline underline-offset-4 transition-colors hover:text-neutral-500"
-          >
-            {isRegister ? "Masuk" : "Daftar"}
-          </button>
-        </p>
+        {isRegister && (
+          <p className="mt-8 text-center text-sm text-neutral-500">
+            Sudah punya akun?{" "}
+            <Link
+              href={LOGIN_PATH}
+              className="font-bold text-neutral-900 underline underline-offset-4 transition-colors hover:text-neutral-500"
+            >
+              Masuk
+            </Link>
+          </p>
+        )}
       </main>
     </div>
   );

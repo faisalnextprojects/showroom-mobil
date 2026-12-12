@@ -17,8 +17,8 @@ import {
 import { createCar, updateCar } from "@/lib/actions/car";
 import { createClient } from "@/lib/supabase/client";
 import { BRANDS } from "@/lib/constants/brands";
+import PlateCityFields from "@/components/cars/plate-city-fields";
 import {
-  CITY_SUGGESTIONS,
   DEALER_OWNER_COUNT,
   DOCUMENT_SUGGESTIONS,
   FEATURE_SUGGESTIONS,
@@ -27,7 +27,6 @@ import {
   MAX_FEATURES,
   MAX_FEATURE_LENGTH,
   OWNER_OPTIONS,
-  PLATE_GROUPS,
   SEAT_OPTIONS,
   toOptionalInt,
   toOptionalText,
@@ -553,41 +552,10 @@ export default function CarForm({ initialData }: CarFormProps) {
               </select>
             </Field>
 
-            <Field label="Plat Nomor">
-              <select
-                name="plate_code"
-                defaultValue={initialData?.plate_code ?? ""}
-                className={INPUT_CLASS}
-              >
-                <option value="">Pilih kode plat</option>
-                {PLATE_GROUPS.map((group) => (
-                  <optgroup key={group.island} label={group.island}>
-                    {group.plates.map((plate) => (
-                      <option key={plate.code} value={plate.code}>
-                        {plate.code} - {plate.region}
-                      </option>
-                    ))}
-                  </optgroup>
-                ))}
-              </select>
-            </Field>
-
-            <Field label="Kota">
-              <input
-                type="text"
-                name="city"
-                list="city-suggestions"
-                maxLength={60}
-                defaultValue={initialData?.city ?? ""}
-                placeholder="Jakarta Selatan"
-                className={INPUT_CLASS}
-              />
-              <datalist id="city-suggestions">
-                {CITY_SUGGESTIONS.map((city) => (
-                  <option key={city} value={city} />
-                ))}
-              </datalist>
-            </Field>
+            <PlateCityFields
+              initialPlate={initialData?.plate_code}
+              initialCity={initialData?.city}
+            />
           </div>
         </FormSection>
 

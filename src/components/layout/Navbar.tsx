@@ -23,7 +23,7 @@ import {
   getConditionHref,
   type ConditionFilterValue,
 } from "@/lib/inventory";
-import { LOGIN_PATH, SELL_CAR_PATH, getHomePath } from "@/lib/routes";
+import { LOGIN_PATH, REGISTER_PATH, getHomePath } from "@/lib/routes";
 import type { CarStatus } from "@/types/cars";
 import type { UserRole } from "@/types/profiles";
 
@@ -40,10 +40,8 @@ interface CachedRole {
 
 const SEARCH_PLACEHOLDER_TEXT = "Klik disini untuk mencari mobil";
 
-/** Status yang dihitung sebagai "tersedia" (sama dengan halaman inventaris). */
 const COUNTED_STATUSES: CarStatus[] = ["available", "booked"];
 
-/** Jumlah merek terbanyak yang ditampilkan di placeholder. */
 const MAX_BRAND_HINTS = 5;
 
 const ROLE_CACHE_KEY = "navbar:role";
@@ -55,14 +53,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/contactus", label: "Kontak Kami" },
 ];
 
-/* -------------------------------------------------------------------------- */
-/*  Cache role (memori + localStorage)                                        */
-/*  Supaya tombol Dashboard langsung tampil tanpa menunggu query ke Supabase. */
-/*  Cache hanya memengaruhi tampilan tombol; akses halaman tetap dijaga       */
-/*  oleh server/middleware.                                                   */
-/* -------------------------------------------------------------------------- */
-
-let roleCache: CachedRole | null | undefined; // undefined = belum dibaca
+let roleCache: CachedRole | null | undefined;
 let latestUserId: string | null = null;
 const roleListeners = new Set<() => void>();
 
@@ -93,9 +84,7 @@ function writeRoleCache(value: CachedRole | null) {
     } else {
       window.localStorage.removeItem(ROLE_CACHE_KEY);
     }
-  } catch {
-    // localStorage tidak tersedia (mode privat, dll). Cache memori tetap jalan.
-  }
+  } catch {}
 
   roleListeners.forEach((listener) => listener());
 }
@@ -103,7 +92,6 @@ function writeRoleCache(value: CachedRole | null) {
 function subscribeRole(listener: () => void) {
   roleListeners.add(listener);
 
-  // Sinkron antar tab: login/logout di tab lain langsung terbaca.
   const handleStorage = (event: StorageEvent) => {
     if (event.key !== ROLE_CACHE_KEY) return;
     roleCache = undefined;
@@ -121,9 +109,6 @@ function subscribeRole(listener: () => void) {
 const getRoleSnapshot = (): UserRole | null => readRoleCache()?.role ?? null;
 const getServerRoleSnapshot = (): UserRole | null => null;
 
-/* -------------------------------------------------------------------------- */
-
-/** Hitung unit per merek, urut dari terbanyak, jadikan kalimat placeholder. */
 function buildBrandHints(rows: { brand: string | null }[]): string[] {
   const counts = new Map<string, { label: string; count: number }>();
 
@@ -144,7 +129,6 @@ function buildBrandHints(rows: { brand: string | null }[]): string[] {
     .map(({ label, count }) => `Mobil ${label} Tersedia ${count} Unit`);
 }
 
-/** Tombol akun di navbar: sudah login (admin / seller) = Dashboard. */
 function getAuthLink(role: UserRole | null) {
   if (role === "admin" || role === "seller") {
     return { href: getHomePath(role), label: "Dashboard" };
@@ -211,7 +195,6 @@ export default function Navbar() {
   const [isDesktopSearchOpen, setIsDesktopSearchOpen] = useState(false);
   const [brandHints, setBrandHints] = useState<string[]>([]);
 
-  // Role dibaca dari cache, jadi langsung ada saat Navbar dimuat ulang.
   const role = useSyncExternalStore(
     subscribeRole,
     getRoleSnapshot,
@@ -226,7 +209,6 @@ export default function Navbar() {
     setSearchQuery(currentSearchInUrl);
   }
 
-  // Selang-seling: teks awal, merek 1, teks awal, merek 2, dst.
   const placeholderTexts = useMemo(
     () =>
       brandHints.length === 0
@@ -237,9 +219,8 @@ export default function Navbar() {
 
   const { href: authHref, label: authLabel } = getAuthLink(role);
 
-  // Seller yang sudah login: tombol "Jual Mobil Anda" disembunyikan
-  // karena Dashboard-nya sudah mengarah ke halaman jual mobil.
-  const sellVehicleHref = role === "seller" ? null : SELL_CAR_PATH;
+  const sellVehicleHref =
+    role === "admin" || role === "seller" ? null : REGISTER_PATH;
 
   const isNavItemActive = (item: NavItem) =>
     item.condition === undefined
@@ -264,8 +245,6 @@ export default function Navbar() {
     router.push(query ? `${basePath}?${query}` : basePath);
   }, [pathname, router, searchParams]);
 
-  // Verifikasi status login + role di belakang layar. Tampilan sudah
-  // memakai cache, jadi proses ini tidak membuat tombol berkedip.
   useEffect(() => {
     const supabase = createClient();
 
@@ -283,16 +262,13 @@ export default function Navbar() {
         .eq("id", userId)
         .maybeSingle();
 
-      // Gagal (mis. jaringan putus): pertahankan cache, jangan menebak role.
       if (error) return;
 
-      // Abaikan hasil lama jika user sudah berganti / logout saat menunggu.
       if (latestUserId !== userId) return;
 
       writeRoleCache({ userId, role: data?.role ?? "seller" });
     };
 
-    // getSession membaca sesi lokal, jadi cepat dan tanpa jaringan.
     supabase.auth.getSession().then(({ data: { session } }) => {
       void syncRole(session?.user.id);
     });
@@ -300,11 +276,8 @@ export default function Navbar() {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
-      // INITIAL_SESSION sudah ditangani getSession, TOKEN_REFRESHED tidak
-      // mengubah role. Keduanya dilewati supaya tidak ada query ganda.
       if (event === "INITIAL_SESSION" || event === "TOKEN_REFRESHED") return;
 
-      // Jangan memanggil Supabase langsung di dalam callback ini (bisa deadlock).
       setTimeout(() => void syncRole(session?.user.id), 0);
     });
 
@@ -313,7 +286,6 @@ export default function Navbar() {
     };
   }, []);
 
-  // Ambil jumlah unit per merek untuk teks placeholder pencarian.
   useEffect(() => {
     let cancelled = false;
 
@@ -364,7 +336,6 @@ export default function Navbar() {
             </figure>
           </Link>
 
-          {/* Kolom pencarian */}
           <button
             type="button"
             onClick={() => setIsDesktopSearchOpen(true)}
@@ -379,8 +350,6 @@ export default function Navbar() {
             <TypewriterPlaceholder texts={placeholderTexts} />
           </button>
 
-          {/* Menu: flex-1 + justify-center + padding kiri = kanan, jadi simetris
-              antara garis border kolom pencarian dan tombol di kanan */}
           <nav
             aria-label="Main Navigation"
             className="flex min-w-0 flex-1 items-center justify-center gap-3 px-3 text-[12px] font-bold uppercase tracking-wide xl:gap-5 xl:px-6 xl:text-[13px] 2xl:gap-8"

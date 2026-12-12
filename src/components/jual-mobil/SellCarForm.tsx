@@ -11,8 +11,8 @@ import {
   type TransmissionType,
 } from "@/types/cars";
 import { BRANDS } from "@/lib/constants/brands";
+import PlateCityFields from "@/components/cars/plate-city-fields";
 import {
-  CITY_SUGGESTIONS,
   DEALER_OWNER_COUNT,
   DOCUMENT_SUGGESTIONS,
   FEATURE_SUGGESTIONS,
@@ -21,7 +21,6 @@ import {
   MAX_FEATURES,
   MAX_FEATURE_LENGTH,
   OWNER_OPTIONS,
-  PLATE_GROUPS,
   SEAT_OPTIONS,
   toOptionalInt,
   toOptionalText,
@@ -355,41 +354,10 @@ export default function SellCarForm({
               </select>
             </Field>
 
-            <Field label="Plat Nomor">
-              <select
-                name="plate_code"
-                defaultValue={submission?.plate_code ?? ""}
-                className={INPUT_CLASS}
-              >
-                <option value="">Pilih kode plat</option>
-                {PLATE_GROUPS.map((group) => (
-                  <optgroup key={group.island} label={group.island}>
-                    {group.plates.map((plate) => (
-                      <option key={plate.code} value={plate.code}>
-                        {plate.code} - {plate.region}
-                      </option>
-                    ))}
-                  </optgroup>
-                ))}
-              </select>
-            </Field>
-
-            <Field label="Kota">
-              <input
-                type="text"
-                name="city"
-                list="seller-city-suggestions"
-                maxLength={60}
-                defaultValue={submission?.city ?? ""}
-                placeholder="Jakarta Selatan"
-                className={INPUT_CLASS}
-              />
-              <datalist id="seller-city-suggestions">
-                {CITY_SUGGESTIONS.map((city) => (
-                  <option key={city} value={city} />
-                ))}
-              </datalist>
-            </Field>
+            <PlateCityFields
+              initialPlate={submission?.plate_code}
+              initialCity={submission?.city}
+            />
           </div>
         </FormSection>
 
