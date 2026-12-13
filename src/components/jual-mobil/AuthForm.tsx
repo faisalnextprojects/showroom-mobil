@@ -232,11 +232,6 @@ export default function AuthForm({ initialMode, redirectTo }: AuthFormProps) {
           <h1 className="text-3xl font-bold text-neutral-900">
             {isRegister ? "Daftar" : "Masuk"}
           </h1>
-          <p className="mt-2 text-sm text-neutral-500">
-            {isRegister
-              ? "Buat akun untuk menjual mobil."
-              : "Masuk sebagai admin atau penjual."}
-          </p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-8">

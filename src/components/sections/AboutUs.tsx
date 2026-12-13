@@ -5,7 +5,7 @@ import Link from "next/link";
 
 const IMG = {
   showroom: "/assets/images/bg/cars.jpg",
-  unit: "/assets/images/bg/unit2.webp",
+  unit: "/assets/images/bg/unit2.png",
   floor: "/assets/images/bg/floor.jpg",
 } as const;
 

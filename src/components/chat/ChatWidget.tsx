@@ -1156,9 +1156,9 @@ export default function ChatWidget() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 16 }}
             transition={{ duration: 0.2 }}
-            className="fixed bottom-40 right-4 z-[45] flex h-[min(70vh,600px)] w-[calc(100vw-2rem)] flex-col overflow-hidden border border-line bg-surface shadow-2xl sm:bottom-[6.5rem] sm:right-6 sm:w-[24rem]"
+            className="fixed inset-x-3 bottom-24 top-20 z-[45] mt-auto flex max-h-[600px] flex-col overflow-hidden border border-line bg-surface shadow-2xl sm:bottom-[6.5rem] sm:left-auto sm:right-6 sm:top-auto sm:h-[min(600px,calc(100dvh-12rem))] sm:w-[24rem]"
           >
-            <header className="flex items-center justify-between gap-3 border-b-4 border-accent bg-secondary px-4 py-3 text-primary">
+            <header className="flex shrink-0 items-center justify-between gap-3 border-b-4 border-accent bg-secondary px-4 py-3 text-primary">
               <div className="min-w-0">
                 <h2 className="truncate text-sm font-extrabold uppercase italic tracking-[0.15em] text-accent">
                   Tanya Mobi
@@ -1195,7 +1195,7 @@ export default function ChatWidget() {
               ref={listRef}
               role="log"
               aria-live="polite"
-              className="custom-scrollbar flex-1 space-y-3 overflow-y-auto p-3"
+              className="custom-scrollbar min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-3"
             >
               {messages.map((message) => {
                 if (message.role === "user") {
@@ -1208,7 +1208,6 @@ export default function ChatWidget() {
                   );
                 }
 
-                // Tombol saran hanya aktif di pesan terakhir; tautan tetap ada di pesan lama.
                 const actions = message.actions?.filter(
                   (action) =>
                     action.type !== "prompt" || message.id === lastMessageId,
@@ -1251,7 +1250,7 @@ export default function ChatWidget() {
 
             <form
               onSubmit={handleSubmit}
-              className="border-t border-line bg-primary p-2"
+              className="shrink-0 border-t border-line bg-primary p-2"
             >
               <div className="flex gap-2">
                 <input
@@ -1288,7 +1287,9 @@ export default function ChatWidget() {
         onClick={toggleOpen}
         aria-expanded={isOpen}
         aria-label={isOpen ? "Tutup chat" : "Buka chat asisten mobil"}
-        className="fixed bottom-24 right-4 z-[45] flex h-14 cursor-pointer items-center justify-center gap-2 bg-accent px-4 text-secondary shadow-lg transition-colors hover:bg-accent-dark focus:outline-none focus:ring-2 focus:ring-secondary focus:ring-offset-2 sm:bottom-6 sm:right-6"
+        className={`fixed bottom-24 right-4 z-[45] flex h-14 cursor-pointer items-center justify-center gap-2 bg-accent px-4 text-secondary shadow-lg transition-colors hover:bg-accent-dark focus:outline-none focus:ring-2 focus:ring-secondary focus:ring-offset-2 sm:bottom-6 sm:right-6 ${
+          isOpen ? "max-sm:hidden" : ""
+        }`}
       >
         <FontAwesomeIcon
           icon={isOpen ? faXmark : faCommentDots}

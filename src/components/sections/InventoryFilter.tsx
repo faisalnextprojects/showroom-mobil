@@ -562,7 +562,7 @@ export default function InventoryFilter({
     <>
       <section
         aria-label="Filter Kendaraan"
-        className="relative left-1/2 z-30 -mt-32 mb-2 w-screen -translate-x-1/2 bg-primary text-secondary shadow-md transition-all sm:-mt-40 sm:mb-10 lg:mb-14"
+        className="relative left-1/2 z-30 -mt-32 mb-2 w-screen -translate-x-1/2 bg-primary text-secondary shadow-md transition-all sm:mt-10 sm:mb-10 lg:mb-14"
       >
         <div className="w-full px-4 py-8 sm:px-8 sm:py-10 xl:px-12 xl:py-12">
           <form onSubmit={handleSubmit}>
