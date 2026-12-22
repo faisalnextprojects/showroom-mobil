@@ -27,12 +27,12 @@ const FAQS: FaqEntry[] = [
   {
     id: "jam-operasional",
     question: "Kapan saja jam operasional showroom?",
-    answer: `Kami buka dan melayani kunjungan setiap hari. Agar lebih nyaman dan unit yang Anda incar dipastikan tersedia stoknya, silakan booking test drive melalui kanal website atau hubungi kami terlebih dahulu sebelum datang.`,
+    answer: `Kami buka setiap hari 24/7, bagi Anda yang sedang mencari mobil bisa langsung booking test drive melalui kanal website kami atau datang langsung ke showroom.`,
   },
   {
     id: "pembayaran",
     question: "Metode pembayaran apa saja yang tersedia?",
-    answer: `Saat ini ${SHOWROOM_NAME} melayani transaksi pembelian secara tunai (cash) atau transfer di tempat maupun tukar tambah dengan mobil lama Anda. Seluruh proses transaksi dilakukan secara transparan dan aman di lokasi.`,
+    answer: `Saat ini ${SHOWROOM_NAME} melayani transaksi pembelian unit hanya secara tunai (cash) atau transfer di tempat. Seluruh proses transaksi hanya dilakukan secara tatap muka agar lebih transparan dan aman.`,
   },
   {
     id: "kondisi-unit",
@@ -44,7 +44,7 @@ const FAQS: FaqEntry[] = [
     id: "test-drive",
     question: "Apakah bisa melakukan test drive sebelum membeli?",
     answer:
-      "Tentu saja. Anda bisa langsung datang ke showroom untuk mencoba unit pilihan Anda, atau menjadwalkan sesi test drive lebih dulu melalui website ini. Cek daftar mobil yang tersedia di halaman",
+      "Ya Anda bisa langsung datang ke showroom untuk mencoba unit pilihan Anda, atau menjadwalkan sesi test drive melalui kanal website kami. Cek daftar mobil yang tersedia di halaman",
     link: { label: "inventaris", href: INVENTORY_PATH },
   },
   {
@@ -65,7 +65,6 @@ const FAQS: FaqEntry[] = [
       "Bisa. Untuk pembeli dari luar area Lebak dan sekitarnya, kami dapat membantu mengatur pengiriman unit menggunakan jasa towing atau car carrier dengan biaya menyesuaikan jarak tujuan.",
   },
 ];
-
 
 function Chevron({ open }: { open: boolean }) {
   return (
@@ -150,7 +149,7 @@ function FaqItem({ entry, baseId, isOpen, onToggle }: FaqItemProps) {
 
 export default function Faq() {
   const baseId = useId();
-  const [openId, setOpenId] = useState<string | null>(FAQS[0].id);
+  const [openId, setOpenId] = useState<string | null>(null);
 
   return (
     <section

@@ -6,6 +6,7 @@ import {
   useCallback,
   useMemo,
   useSyncExternalStore,
+  type MouseEvent,
 } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -233,6 +234,16 @@ export default function Navbar() {
     isActive: isNavItemActive(item),
   }));
 
+  const handleLogoClick = useCallback(
+    (e: MouseEvent<HTMLAnchorElement>) => {
+      if (pathname === "/cars") {
+        e.preventDefault();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+    },
+    [pathname],
+  );
+
   const handleClearSearch = useCallback(() => {
     setSearchQuery("");
     const params = new URLSearchParams(searchParams.toString());
@@ -322,10 +333,11 @@ export default function Navbar() {
         <div className="mx-auto flex h-20 w-full max-w-[1400px] items-center px-6 xl:px-12">
           <Link
             href="/cars"
+            onClick={handleLogoClick}
             aria-label="Homepage"
             className="flex shrink-0 items-center focus:outline-none focus:ring-2 focus:ring-secondary-dark focus:ring-offset-2 focus:ring-offset-primary"
           >
-            <figure className="relative m-0 h-12 w-44 xl:w-52">
+            <figure className="relative m-0 h-11 w-32 xl:h-12 xl:w-36">
               <Image
                 src="/images/logo.png"
                 alt="Showroom Logo"

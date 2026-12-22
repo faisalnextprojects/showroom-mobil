@@ -106,10 +106,7 @@ export default function Footer() {
               className="text-lg font-extrabold uppercase tracking-wide sm:text-xl"
             >
               DAFTAR UNTUK{" "}
-              <Link
-                href="http://localhost:3000/masuk?next=%2Fjual-mobil"
-                className="text-accent-dark underline"
-              >
+              <Link href="/daftar" className="text-accent-dark underline">
                 MENJUAL
               </Link>{" "}
               MOBIL
@@ -201,15 +198,8 @@ export default function Footer() {
 
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-neutral-300 pt-6 text-xs font-bold uppercase tracking-wide">
           <p>
-            COPYRIGHT &copy; {new Date().getFullYear()} ZN AUTOCAR. ALL RIGHTS
-            RESERVED.
+            COPYRIGHT &copy; {new Date().getFullYear()} ZN AUTOCAR. HAK CIPTA DILINDUNGI UNDANG-UNDANG.
           </p>
-          <Link
-            href="/disclaimer"
-            className="transition-opacity hover:opacity-75"
-          >
-            DISCLAIMER
-          </Link>
         </div>
       </div>
 
@@ -229,14 +219,6 @@ export default function Footer() {
               ))}
             </ul>
           </nav>
-
-          <p className="text-[15px] font-extrabold uppercase tracking-wider text-neutral-900">
-            DIBUAT OLEH{" "}
-            <span className="font-black italic tracking-tight">FAISAL</span>{" "}
-            <span className="font-black italic tracking-tight text-neutral-400">
-              ADRIANSYAH
-            </span>
-          </p>
         </div>
       </div>
     </footer>

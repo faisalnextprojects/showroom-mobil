@@ -9,7 +9,7 @@ import Faq from "@/components/sections/Faq";
 const INVENTORY_PATH = "/cars/inventor";
 
 const HERO_IMAGE_URL =
-  "https://maosiwlabnfutfurbiqk.supabase.co/storage/v1/object/public/Hero-Images/hero%20(1).jpeg";
+  "https://maosiwlabnfutfurbiqk.supabase.co/storage/v1/object/public/Hero-Images/heroimages.jpeg";
 
 const INVENTORY_PARAMS = [
   "search",
@@ -44,7 +44,7 @@ export default async function CarsHomePage({
 
   return (
     <main className="min-h-screen bg-surface">
-      <section className="relative h-[80vh] max-h-[950px] min-h-[650px] w-full overflow-hidden bg-neutral-950">
+      <section className="relative h-[80vh] max-h-[950px] min-h-[750px] w-full overflow-hidden bg-neutral-950">
         <Image
           src={HERO_IMAGE_URL}
           alt="Showroom mobil"

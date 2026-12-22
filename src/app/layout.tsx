@@ -40,7 +40,7 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   title: {
-    default: "ZN AutoCar Showroom",
+    default: "ZN AUTO CAR SHOWROOM",
     template: "%s | ZNAUTOCAR",
   },
   description:

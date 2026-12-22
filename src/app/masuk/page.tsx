@@ -3,7 +3,7 @@ import AuthForm from "@/components/jual-mobil/AuthForm";
 import { getCurrentProfile, getCurrentUser } from "@/lib/auth";
 import { getHomePath, getSafeRedirect } from "@/lib/routes";
 
-export const metadata = { title: "Masuk atau Daftar" };
+export const metadata = { title: "Masuk" };
 
 interface PageProps {
   searchParams: Promise<{ next?: string; mode?: string }>;
